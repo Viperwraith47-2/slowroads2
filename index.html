@@ -3,80 +3,246 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Zen Drive — Endless Minimalist Driving Simulator</title>
-    <!-- Tailwind CSS for clean glassmorphism UI layout -->
+    <meta name="theme-color" content="#cfe3ee">
+    <title>SlowRoads — Zen Drive</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2317242e'/%3E%3Cpath d='M8 48L25 17l9 15 5-7 17 23H8Z' fill='%239cc5a0'/%3E%3Cpath d='M27 48l8-16 8 16H27Z' fill='%23f4f1e8'/%3E%3C/svg%3E">
+    <!-- Tailwind CSS for layout utilities -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Three.js r128 via CDN -->
+    <!-- Three.js r128 -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <!-- Google Fonts: Inter & Space Mono for clean telemetry -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Google Fonts: Inter and Space Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --glass-bg: rgba(16, 25, 34, 0.30);
+            --glass-border: rgba(255, 255, 255, 0.22);
+            --ink: #15221c;
+        }
         * {
             box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
         }
-        body, html {
+        html, body {
             margin: 0;
             padding: 0;
             width: 100%;
             height: 100%;
             overflow: hidden;
-            font-family: 'Inter', sans-serif;
-            background-color: #111;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: #dbe8f0;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility;
+        }
+        body {
+            user-select: none;
+            -webkit-user-select: none;
         }
         #game-canvas {
+            position: fixed;
+            inset: 0;
             display: block;
             width: 100%;
             height: 100%;
             outline: none;
+            touch-action: none;
+        }
+        #screen-fx {
+            position: fixed;
+            inset: 0;
+            z-index: 5;
+            pointer-events: none;
+            background:
+                radial-gradient(120% 95% at 50% 46%, rgba(0,0,0,0) 52%, rgba(5,13,24,0.20) 100%),
+                linear-gradient(to bottom, rgba(7,15,24,0.26) 0%, rgba(7,15,24,0) 15%, rgba(7,15,24,0) 74%, rgba(5,12,20,0.42) 100%);
         }
         .font-mono-tech {
-            font-family: 'Space Mono', monospace;
+            font-family: 'Space Mono', ui-monospace, monospace;
         }
-        /* Ultra-minimal SlowRoads-inspired translucent HUD */
         .sr-pill {
-            background: rgba(20, 24, 28, 0.22);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+            background: var(--glass-bg);
+            backdrop-filter: blur(14px) saturate(1.2);
+            -webkit-backdrop-filter: blur(14px) saturate(1.2);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 4px 18px rgba(6,14,24,0.12), inset 0 1px 0 rgba(255,255,255,0.10);
+            transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
         }
         .sr-pill:hover {
-            background: rgba(255, 255, 255, 0.18);
-            border-color: rgba(255, 255, 255, 0.35);
+            background: rgba(22, 32, 42, 0.38);
+            border-color: rgba(255, 255, 255, 0.34);
         }
-        .sr-pill.active {
-            background: rgba(255, 255, 255, 0.85);
-            color: #111827;
+        .sr-pill.active, .seg-btn.active {
+            background: rgba(255, 252, 246, 0.95);
+            color: var(--ink);
+            border-color: rgba(255, 255, 255, 0.98);
+            font-weight: 600;
+            box-shadow: 0 2px 10px rgba(8,16,24,0.22);
+        }
+        .seg-btn {
+            appearance: none;
+            border: 1px solid transparent;
+            background: transparent;
+            color: inherit;
+            font: inherit;
+            font-size: 11px;
+            font-weight: 500;
+            line-height: 1;
+            letter-spacing: 0.02em;
+            padding: 7px 10px;
+            border-radius: 9999px;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+        }
+        .seg-btn:hover {
+            background: rgba(255, 255, 255, 0.16);
+        }
+        .seg-btn.active:hover {
+            background: rgba(255, 252, 246, 0.98);
+        }
+        .seg-btn:focus-visible, .touch-btn:focus-visible, .glass-btn:focus-visible, .autodrive-btn:focus-visible {
+            outline: 2px solid rgba(255, 255, 255, 0.85);
+            outline-offset: 2px;
+        }
+        .selector-strip {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            padding-bottom: 2px;
+        }
+        .selector-strip::-webkit-scrollbar {
+            display: none;
+        }
+        .brand-mark {
+            width: 24px;
+            height: 24px;
+            border-radius: 9999px;
+            background: rgba(255, 255, 255, 0.16);
+            display: grid;
+            place-items: center;
+            color: #f8fafc;
+            flex: none;
+        }
+        .hud-text {
+            text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.35);
+        }
+        .key-hints {
+            display: none;
+            align-items: center;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+            font-size: 8.5px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.62);
+            white-space: nowrap;
+        }
+        @media (min-width: 1280px) {
+            .key-hints {
+                display: flex;
+            }
+        }
+        .glass-panel {
+            background: rgba(13, 21, 30, 0.90);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
+        }
+        .glass-btn {
+            background: rgba(255, 255, 255, 0.10);
+            border: 1px solid rgba(255, 255, 255, 0.20);
+            transition: background 0.18s ease, border-color 0.18s ease;
+        }
+        .glass-btn:hover {
+            background: rgba(255, 255, 255, 0.20);
+            border-color: rgba(255, 255, 255, 0.36);
+        }
+        .autodrive-btn {
+            pointer-events: auto;
+            cursor: pointer;
+            background: rgba(12, 22, 32, 0.28);
+            border: 1px solid rgba(255, 255, 255, 0.20);
+            color: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+        }
+        .autodrive-btn:hover {
+            background: rgba(12, 22, 32, 0.42);
+        }
+        .autodrive-btn.active {
+            background: rgba(255, 252, 246, 0.95);
+            color: var(--ink);
             border-color: #ffffff;
             font-weight: 600;
         }
-        .sr-text-shadow {
-            text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+        /* Touch controls for mobile devices (coarse pointers only) */
+        .touch-controls {
+            display: none;
         }
-        .glass-panel {
-            background: rgba(17, 24, 39, 0.85);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
+        @media (pointer: coarse) {
+            .touch-controls {
+                display: flex;
+            }
         }
-        .glass-btn {
-            background: rgba(255, 255, 255, 0.14);
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            transition: all 0.18s ease;
-        }
-        .glass-btn:hover {
-            background: rgba(255, 255, 255, 0.26);
-        }
-        /* Touch controls for mobile devices */
         .touch-btn {
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(6px);
+            width: 3.15rem;
+            height: 3.15rem;
+            border-radius: 9999px;
+            background: rgba(14, 24, 34, 0.30);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
             border: 1px solid rgba(255, 255, 255, 0.32);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            line-height: 1;
+            box-shadow: 0 4px 14px rgba(4, 10, 18, 0.18);
+            user-select: none;
+            touch-action: none;
+            cursor: pointer;
+            transition: transform 0.08s ease, background 0.12s ease;
+        }
+        .touch-btn.touch-label {
+            font-size: 9px;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            font-weight: 500;
+        }
+        .touch-btn.touch-boost {
+            color: #fde68a;
+            border-color: rgba(252, 211, 77, 0.5);
         }
         .touch-btn:active, .touch-btn.pressed {
-            background: rgba(255, 255, 255, 0.32);
-            transform: scale(0.95);
+            background: rgba(255, 255, 255, 0.36);
+            transform: scale(0.94);
+        }
+        #toast-msg {
+            top: 7.1rem;
+        }
+        .smoke-panel {
+            max-height: calc(100vh - 2rem);
+            max-height: calc(100dvh - 2rem);
+        }
+        .modal-scroll {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.25) transparent;
+        }
+        .modal-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .modal-scroll::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.22);
+            border-radius: 9999px;
+        }
+        @media (max-width: 420px) {
+            .touch-btn {
+                width: 2.8rem;
+                height: 2.8rem;
+            }
+            .seg-btn {
+                padding: 7px 9px;
+            }
         }
     </style>
 </head>
@@ -85,190 +251,197 @@
     <!-- Fullscreen 3D Viewport -->
     <canvas id="game-canvas"></canvas>
 
-    <!-- Minimal Top Controls Overlay -->
-    <div class="fixed top-0 left-0 right-0 p-3 sm:p-4 flex flex-wrap justify-between items-start gap-2 pointer-events-none z-10">
-        
-        <!-- Left Stack: Brand + Vehicle & Road Selectors -->
-        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
-            <!-- Brand Tag -->
-            <div class="sr-pill rounded-full px-3.5 py-1.5 text-white flex items-center gap-2">
-                <div class="w-2 h-2 rounded-full bg-emerald-300" id="status-dot"></div>
-                <span class="text-xs font-medium tracking-widest uppercase opacity-90">SlowRoads</span>
+    <!-- Cinematic vignette and HUD contrast gradients -->
+    <div id="screen-fx" aria-hidden="true"></div>
+
+    <!-- Top Controls Overlay -->
+    <header class="fixed top-0 inset-x-0 z-10 p-3 sm:px-5 sm:py-4 flex flex-col gap-2 pointer-events-none">
+
+        <!-- Row 1: Brand and quick actions -->
+        <div class="flex items-center justify-between gap-2">
+            <div class="sr-pill rounded-full pl-2 pr-3.5 py-1.5 text-white flex items-center gap-2 pointer-events-auto shrink-0">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M2.5 19L9 7l3.8 6.4L15.4 10 21.5 19H2.5Z" fill="currentColor"/><path d="M10.4 19l2.9-4.9L15.7 19h-5.3Z" fill="#3a4c55"/></svg>
+                </span>
+                <span class="text-[11.5px] font-semibold tracking-[0.2em] uppercase leading-none">SlowRoads</span>
+                <span class="hidden sm:inline text-[9px] font-mono-tech tracking-[0.18em] uppercase text-white/55 leading-none">Zen Drive</span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-300" id="status-dot"></span>
             </div>
 
-            <!-- Vehicle Selector -->
-            <div class="sr-pill rounded-full p-1 flex items-center gap-1 text-[11px] text-white/95" title="Switch Vehicle">
-                <button onclick="setVehicle('car')" id="btn-veh-car" class="sr-pill active px-2.5 py-1 rounded-full cursor-pointer border-0">Car</button>
-                <button onclick="setVehicle('moto')" id="btn-veh-moto" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0">Moto</button>
-                <button onclick="setVehicle('bus')" id="btn-veh-bus" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0">Bus</button>
-            </div>
-
-            <!-- Road Customization Selector -->
-            <div class="sr-pill rounded-full p-1 flex items-center gap-1 text-[11px] text-white/95" title="Road Style">
-                <button onclick="setRoadStyle('straight')" id="btn-road-straight" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0">Straight</button>
-                <button onclick="setRoadStyle('casual')" id="btn-road-casual" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0">Casual</button>
-                <button onclick="setRoadStyle('normal')" id="btn-road-normal" class="sr-pill active px-2.5 py-1 rounded-full cursor-pointer border-0">Normal</button>
-                <button onclick="setRoadStyle('winding')" id="btn-road-winding" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0">Winding</button>
-            </div>
-        </div>
-
-        <!-- Right Stack: Four Seasons, Day/Night Cycle & Actions -->
-        <div class="flex flex-wrap items-center justify-end gap-2 pointer-events-auto">
-            <!-- Four Seasons Selector -->
-            <div class="sr-pill rounded-full p-1 flex items-center gap-1 text-[11px] text-white/95" title="Four Seasons">
-                <button onclick="setSeason('spring')" id="btn-season-spring" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0">Spring</button>
-                <button onclick="setSeason('summer')" id="btn-season-summer" class="sr-pill active px-2.5 py-1 rounded-full cursor-pointer border-0">Summer</button>
-                <button onclick="setSeason('autumn')" id="btn-season-autumn" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0">Autumn</button>
-                <button onclick="setSeason('winter')" id="btn-season-winter" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0">Winter</button>
-            </div>
-
-            <!-- Day & Night Cycle Selector -->
-            <div class="sr-pill rounded-full p-1 flex items-center gap-1 text-[11px] text-white/95" title="Day & Night Cycle">
-                <button onclick="setTimeOfDay('sunrise')" id="btn-time-sunrise" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0">Sunrise</button>
-                <button onclick="setTimeOfDay('midday')" id="btn-time-midday" class="sr-pill active px-2.5 py-1 rounded-full cursor-pointer border-0">Midday</button>
-                <button onclick="setTimeOfDay('sunset')" id="btn-time-sunset" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0">Sunset</button>
-                <button onclick="setTimeOfDay('night')" id="btn-time-night" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0">Night</button>
-            </div>
-
-            <!-- Action Toggles -->
-            <div class="sr-pill rounded-full p-1 flex items-center gap-1 text-[11px] text-white/95">
-                <button onclick="cycleCamera()" id="btn-camera" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0" title="Press C">
+            <div class="sr-pill rounded-full p-1 flex items-center gap-0.5 text-white/95 pointer-events-auto shrink-0" title="View and tools">
+                <button type="button" onclick="cycleCamera()" id="btn-camera" class="seg-btn" title="Press C">
                     <span id="camera-label">Cam: Chase</span>
                 </button>
-                <button onclick="resetCarToRoad()" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0" title="Press R">
+                <button type="button" onclick="resetCarToRoad()" class="seg-btn" title="Press R">
                     Reset
                 </button>
-                <button onclick="runSmokeTest()" id="btn-smoketest" class="sr-pill px-2.5 py-1 rounded-full cursor-pointer border-0" title="Diagnostics">
+                <button type="button" onclick="runSmokeTest()" id="btn-smoketest" class="seg-btn" title="Run diagnostics">
                     Test
                 </button>
             </div>
         </div>
-    </div>
+
+        <!-- Row 2: Scrollable selector strip -->
+        <div class="selector-strip flex items-center gap-2 overflow-x-auto pointer-events-auto">
+
+            <!-- Vehicle Selector -->
+            <div class="sr-pill rounded-full p-1 flex items-center gap-0.5 text-[11px] text-white/95 shrink-0" title="Switch Vehicle">
+                <button type="button" onclick="setVehicle('car')" id="btn-veh-car" class="seg-btn active">Car</button>
+                <button type="button" onclick="setVehicle('moto')" id="btn-veh-moto" class="seg-btn">Moto</button>
+                <button type="button" onclick="setVehicle('bus')" id="btn-veh-bus" class="seg-btn">Bus</button>
+            </div>
+
+            <!-- Road Customization Selector -->
+            <div class="sr-pill rounded-full p-1 flex items-center gap-0.5 text-[11px] text-white/95 shrink-0" title="Road Style">
+                <button type="button" onclick="setRoadStyle('straight')" id="btn-road-straight" class="seg-btn">Straight</button>
+                <button type="button" onclick="setRoadStyle('casual')" id="btn-road-casual" class="seg-btn">Casual</button>
+                <button type="button" onclick="setRoadStyle('normal')" id="btn-road-normal" class="seg-btn active">Normal</button>
+                <button type="button" onclick="setRoadStyle('winding')" id="btn-road-winding" class="seg-btn">Winding</button>
+            </div>
+
+            <!-- Four Seasons Selector -->
+            <div class="sr-pill rounded-full p-1 flex items-center gap-0.5 text-[11px] text-white/95 shrink-0" title="Four Seasons">
+                <button type="button" onclick="setSeason('spring')" id="btn-season-spring" class="seg-btn">Spring</button>
+                <button type="button" onclick="setSeason('summer')" id="btn-season-summer" class="seg-btn active">Summer</button>
+                <button type="button" onclick="setSeason('autumn')" id="btn-season-autumn" class="seg-btn">Autumn</button>
+                <button type="button" onclick="setSeason('winter')" id="btn-season-winter" class="seg-btn">Winter</button>
+            </div>
+
+            <!-- Day & Night Cycle Selector -->
+            <div class="sr-pill rounded-full p-1 flex items-center gap-0.5 text-[11px] text-white/95 shrink-0" title="Day & Night Cycle">
+                <button type="button" onclick="setTimeOfDay('sunrise')" id="btn-time-sunrise" class="seg-btn">Sunrise</button>
+                <button type="button" onclick="setTimeOfDay('midday')" id="btn-time-midday" class="seg-btn active">Midday</button>
+                <button type="button" onclick="setTimeOfDay('sunset')" id="btn-time-sunset" class="seg-btn">Sunset</button>
+                <button type="button" onclick="setTimeOfDay('night')" id="btn-time-night" class="seg-btn">Night</button>
+            </div>
+        </div>
+    </header>
 
     <!-- Subtle Notification Toast -->
-    <div id="toast-msg" class="fixed top-24 sm:top-16 left-1/2 -translate-x-1/2 sr-pill text-white text-[11px] tracking-wider uppercase px-4 py-1.5 rounded-full opacity-0 transition-opacity duration-300 pointer-events-none z-20">
+    <div id="toast-msg" class="fixed left-1/2 -translate-x-1/2 sr-pill text-white text-[11px] tracking-wider uppercase px-4 py-1.5 rounded-full opacity-0 transition-opacity duration-300 pointer-events-none z-20">
         Reset to road
     </div>
 
     <!-- Smoke Test Diagnostic Modal / Overlay -->
     <div id="smoketest-modal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-        <div class="glass-panel rounded-2xl p-5 max-w-md w-full text-white shadow-2xl border border-white/20">
-            <div class="flex items-center justify-between pb-3 border-b border-white/15">
-                <div class="flex items-center gap-2">
-                    <span class="text-lg">🧪</span>
+        <div class="glass-panel smoke-panel rounded-2xl p-5 max-w-md w-full text-white shadow-2xl border border-white/20 flex flex-col">
+            <div class="flex items-center justify-between gap-3 pb-3 border-b border-white/15 shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 3h6M10 3v6.2L4.8 18a2 2 0 001.7 3h11a2 2 0 001.7-3L14 9.2V3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M7.3 15h9.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                    </span>
                     <h2 class="text-sm font-semibold uppercase tracking-wider">Smoke Test Diagnostics</h2>
                 </div>
-                <span id="smoketest-badge" class="text-[11px] font-mono-tech px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">
+                <span id="smoketest-badge" class="text-[11px] font-mono-tech px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 whitespace-nowrap">
                     RUNNING...
                 </span>
             </div>
-            <div id="smoketest-results" class="py-3 space-y-2 text-xs font-mono-tech max-h-72 overflow-y-auto">
+            <div id="smoketest-results" class="modal-scroll py-3 space-y-2 text-xs font-mono-tech max-h-80 flex-1 min-h-0 overflow-y-auto">
                 <!-- Test assertions populate here -->
             </div>
-            <div class="pt-3 border-t border-white/15 flex justify-between items-center">
+            <div class="pt-3 border-t border-white/15 flex justify-between items-center gap-3 shrink-0">
                 <span id="smoketest-summary" class="text-xs text-white/70">Verifying subsystems...</span>
-                <button onclick="closeSmokeTest()" class="glass-btn px-4 py-1.5 rounded-xl text-xs font-medium cursor-pointer">
+                <button type="button" onclick="closeSmokeTest()" class="glass-btn px-4 py-1.5 rounded-xl text-xs font-medium cursor-pointer shrink-0">
                     Close
                 </button>
             </div>
         </div>
     </div>
 
-    <!-- Minimalist SlowRoads-Style Bottom Telemetry & Controls -->
-    <div class="fixed bottom-0 left-0 right-0 p-4 sm:px-7 sm:py-5 flex flex-col justify-end pointer-events-none z-10">
-        
+    <!-- Bottom Telemetry & Touch Controls -->
+    <footer class="fixed bottom-0 inset-x-0 p-4 sm:px-7 sm:py-5 flex flex-col justify-end pointer-events-none z-10">
+
         <!-- Mobile / Tablet Touch Controls -->
-        <div class="flex md:hidden w-full justify-between items-end pointer-events-auto pb-3">
+        <div id="touch-controls" class="touch-controls w-full justify-between items-end pointer-events-auto pb-3 px-0.5">
             <div class="flex gap-2.5">
-                <button id="touch-left" class="touch-btn w-13 h-13 rounded-full text-white text-base flex items-center justify-center">◀</button>
-                <button id="touch-right" class="touch-btn w-13 h-13 rounded-full text-white text-base flex items-center justify-center">▶</button>
+                <button type="button" id="touch-left" class="touch-btn" aria-label="Steer left">◀</button>
+                <button type="button" id="touch-right" class="touch-btn" aria-label="Steer right">▶</button>
             </div>
             <div class="flex gap-2">
-                <button id="touch-brake" class="touch-btn w-13 h-13 rounded-full text-white text-[10px] tracking-wider uppercase flex items-center justify-center">Brake</button>
-                <button id="touch-gas" class="touch-btn w-13 h-13 rounded-full text-white text-[10px] tracking-wider uppercase flex items-center justify-center">Gas</button>
-                <button id="touch-boost" class="touch-btn w-13 h-13 rounded-full text-amber-200 border-amber-300/40 text-[10px] tracking-wider uppercase flex items-center justify-center">Boost</button>
+                <button type="button" id="touch-brake" class="touch-btn touch-label" aria-label="Brake">Brake</button>
+                <button type="button" id="touch-gas" class="touch-btn touch-label" aria-label="Accelerate">Gas</button>
+                <button type="button" id="touch-boost" class="touch-btn touch-label touch-boost" aria-label="Boost">Boost</button>
             </div>
         </div>
 
-        <!-- Bottom Bar: Distance Left | [ autodrive ] Center | Speed Right -->
-        <div class="w-full grid grid-cols-3 items-end text-white sr-text-shadow">
-            
-            <!-- Left: Distance + Subtle Key Hints -->
+        <!-- Bottom Bar: Distance Left | Autodrive Center | Speed Right -->
+        <div class="w-full grid grid-cols-3 items-end text-white hud-text">
+
+            <!-- Left: Distance + Key Hints -->
             <div class="flex flex-col items-start">
-                <div class="flex items-baseline gap-1.5">
-                    <span id="dist-display" class="font-mono-tech text-xl sm:text-2xl font-normal tracking-wider">0.0</span>
-                </div>
-                <span class="text-[10px] uppercase tracking-[0.22em] text-white/75">kilometers</span>
-                <div class="hidden md:flex items-center gap-2.5 mt-1.5 text-[10px] tracking-widest uppercase text-white/65">
+                <span id="dist-display" class="font-mono-tech text-[24px] sm:text-[28px] font-normal leading-none tracking-wider">0.0</span>
+                <span class="mt-1.5 text-[9px] uppercase tracking-[0.24em] text-white/70">kilometers</span>
+                <div class="key-hints">
                     <span>WASD Drive</span>
-                    <span>•</span>
+                    <span class="opacity-40">·</span>
                     <span>Shift Boost</span>
-                    <span>•</span>
+                    <span class="opacity-40">·</span>
                     <span>Space Drift</span>
-                    <span>•</span>
+                    <span class="opacity-40">·</span>
                     <span>C Cam</span>
-                    <span>•</span>
+                    <span class="opacity-40">·</span>
                     <span>R Reset</span>
                 </div>
             </div>
 
-            <!-- Center: [ autodrive ] Pill + Airborne & Boost Status -->
-            <div class="flex flex-col items-center justify-end gap-1.5 pointer-events-auto">
+            <!-- Center: Status + Autodrive Pill -->
+            <div class="flex flex-col items-center justify-end gap-2 pointer-events-none">
                 <div class="flex items-center gap-2">
-                    <div id="boost-panel" class="hidden items-center gap-1.5 text-[10px] font-mono-tech tracking-widest uppercase text-cyan-200 bg-cyan-950/50 border border-cyan-300/30 px-2.5 py-0.5 rounded-full">
+                    <div id="boost-panel" class="hidden items-center gap-1.5 text-[9px] font-mono-tech tracking-[0.18em] uppercase text-cyan-100 bg-cyan-950/55 border border-cyan-200/30 px-2.5 py-1 rounded-full backdrop-blur-md">
                         <span>⚡ BOOST</span>
                     </div>
-                    <div id="airborne-panel" class="hidden items-center gap-2 text-[10px] font-mono-tech tracking-widest uppercase text-amber-200 bg-black/30 px-2.5 py-0.5 rounded-full">
+                    <div id="airborne-panel" class="hidden items-center gap-2 text-[9px] font-mono-tech tracking-[0.16em] uppercase text-amber-100 bg-black/35 border border-amber-200/25 px-2.5 py-1 rounded-full backdrop-blur-md">
                         <span>AIR</span>
                         <span id="airtime-display">0.0s</span>
-                        <span>•</span>
+                        <span class="opacity-40">•</span>
                         <span id="airheight-display">0.0m</span>
                     </div>
                 </div>
-                <button onclick="toggleAutoDrive()" id="btn-autodrive" class="px-3 py-1 rounded text-[11px] font-mono-tech tracking-[0.2em] uppercase text-white/85 hover:text-white transition cursor-pointer bg-black/15 hover:bg-black/30">
+                <button type="button" onclick="toggleAutoDrive()" id="btn-autodrive" class="autodrive-btn px-4 py-1.5 rounded-full text-[10px] font-mono-tech tracking-[0.2em] uppercase whitespace-nowrap">
                     [ <span id="autodrive-label">autodrive off</span> ]
                 </button>
             </div>
 
             <!-- Right: Speedometer -->
             <div class="flex flex-col items-end">
-                <div class="flex items-baseline gap-1.5">
-                    <span id="speed-display" class="font-mono-tech text-xl sm:text-2xl font-normal tracking-wider">0.0</span>
-                </div>
-                <span class="text-[10px] uppercase tracking-[0.22em] text-white/75">km/h</span>
+                <span id="speed-display" class="font-mono-tech text-[24px] sm:text-[28px] font-normal leading-none tracking-wider">0.0</span>
+                <span class="mt-1.5 text-[9px] uppercase tracking-[0.24em] text-white/70">km/h</span>
             </div>
         </div>
-    </div>
+    </footer>
 
     <script>
         /**
-         * ZEN DRIVE — SlowRoads-Inspired Procedural Endless Driving Simulator
+         * SLOWROADS — ZEN DRIVE
+         * Endless procedural driving simulator with a stylized low-poly landscape.
          */
+        'use strict';
 
         // ==========================================
-        // 1. GLOBAL CONFIGURATION & STATE
+        // 1. CONFIGURATION, STATE & PALETTES
         // ==========================================
         const CONFIG = {
             ROAD_WIDTH: 10.6,
             SHOULDER_WIDTH: 1.6,
+            CORRIDOR_HALF: 7.4,            // Flat corridor under the road and gravel verge
+            TERRAIN_HALF_WIDTH: 300,
             CHUNK_LENGTH: 30,
-            CHUNK_SEGMENTS: 8,
-            TERRAIN_WIDTH: 420,
-            TERRAIN_SEGMENTS_X: 64,
-            VISIBLE_CHUNKS_AHEAD: 20,
-            VISIBLE_CHUNKS_BEHIND: 4,
+            CHUNK_SEGMENTS: 10,
+            VISIBLE_CHUNKS_AHEAD: 19,
+            VISIBLE_CHUNKS_BEHIND: 5,
             MAX_SPEED: 155,
             CRUISE_SPEED: 88
         };
 
         const GRAVITY = 28.0;
+        const GROUND_CLEARANCE = 0.03;
 
         const state = {
             vehicle: 'car',      // 'car' | 'moto' | 'bus'
             season: 'summer',    // 'spring' | 'summer' | 'autumn' | 'winter'
             timeOfDay: 'midday', // 'sunrise' | 'midday' | 'sunset' | 'night'
             roadStyle: 'normal', // 'straight' | 'casual' | 'normal' | 'winding'
-            cameraMode: 0,       // 0: Chase, 1: First-Person Hood/Cockpit, 2: Scenic Orbital
+            cameraMode: 0,       // 0: Chase, 1: Hood, 2: Scenic
             autoDrive: false,
             distanceDriven: 0,
             lastToastTimeout: null
@@ -283,6 +456,22 @@
             boost: false
         };
 
+        // Color helpers: presets are authored in sRGB and converted to linear for the renderer.
+        function srgb(hex) {
+            return new THREE.Color(hex).convertSRGBToLinear();
+        }
+        function setSrgb(target, hex) {
+            target.setHex(hex).convertSRGBToLinear();
+            return target;
+        }
+        function colorNear(a, b, eps) {
+            const e = eps || 0.01;
+            const dr = a.r - b.r;
+            const dg = a.g - b.g;
+            const db = a.b - b.b;
+            return (dr * dr + dg * dg + db * db) < e * e;
+        }
+
         // Road Customization Profiles
         const ROAD_PROFILES = {
             straight: { curveAmp: 0.05, hillAmp: 0.25, label: 'Straight Highway' },
@@ -291,7 +480,7 @@
             winding:  { curveAmp: 1.75, hillAmp: 1.35, label: 'Winding Canyon' }
         };
 
-        // Vehicle Physics & Camera Spec Profiles
+        // Vehicle Physics & Camera Profiles
         const VEHICLE_SPECS = {
             car: {
                 label: 'Sport Coupe',
@@ -302,10 +491,10 @@
                 steerRate: 2.35,
                 bodyRollFactor: 0.14,
                 leanFactor: 0.0,
-                camDist: 6.2,
+                camDist: 6.4,
                 camHeight: 2.35,
-                hoodHeight: 1.48,
-                hoodForward: 0.4
+                hoodHeight: 1.30,
+                hoodForward: 0.15
             },
             moto: {
                 label: 'Sport Motorcycle',
@@ -315,11 +504,11 @@
                 brake: 48.0,
                 steerRate: 2.95,
                 bodyRollFactor: 0.0,
-                leanFactor: 0.48, // Motorcycles lean into turns!
-                camDist: 4.8,
+                leanFactor: 0.48,
+                camDist: 5.0,
                 camHeight: 1.95,
-                hoodHeight: 1.32,
-                hoodForward: 0.25
+                hoodHeight: 1.45,
+                hoodForward: 0.95
             },
             bus: {
                 label: 'Touring Coach Bus',
@@ -330,10 +519,10 @@
                 steerRate: 1.75,
                 bodyRollFactor: 0.24,
                 leanFactor: 0.0,
-                camDist: 10.5,
-                camHeight: 4.1,
-                hoodHeight: 2.35,
-                hoodForward: 2.6
+                camDist: 14.0,
+                camHeight: 5.7,
+                hoodHeight: 2.55,
+                hoodForward: 4.55
             }
         };
 
@@ -355,8 +544,180 @@
             wheelSpin: 0
         };
 
+        // Day & Night Presets (sRGB values)
+        const TIME_PRESETS = {
+            sunrise: {
+                skyTop: 0x3e6fae,
+                skyHorizon: 0xffc990,
+                skyBottom: 0xf0b48c,
+                fog: 0xf1bf9d,
+                fogDensity: 0.0025,
+                sunColor: 0xffdca6,
+                skyGlow: 0xffb26a,
+                sunLight: 0xffc58a,
+                sunYOffset: 32,
+                sunXOffset: 150,
+                hemiSky: 0xffe1c7,
+                hemiGround: 0x6a5b4a,
+                hemiIntensity: 0.58,
+                dirIntensity: 2.15,
+                exposure: 1.0,
+                sunScale: 74,
+                road: 0x585760,
+                cloudColor: 0xffd7bd,
+                cloudOpacity: 0.88,
+                mountainTint: 0xffe0cd,
+                starOpacity: 0.08,
+                headlights: false,
+                dotColor: '#fdba74'
+            },
+            midday: {
+                skyTop: 0x3c82cb,
+                skyHorizon: 0xcbe4f3,
+                skyBottom: 0xbcd6e5,
+                fog: 0xc6dce8,
+                fogDensity: 0.0023,
+                sunColor: 0xfff5df,
+                skyGlow: 0xfff2d2,
+                sunLight: 0xfff3da,
+                sunYOffset: 84,
+                sunXOffset: -118,
+                hemiSky: 0xe6f1ff,
+                hemiGround: 0x6d7950,
+                hemiIntensity: 0.68,
+                dirIntensity: 2.15,
+                exposure: 0.98,
+                sunScale: 62,
+                road: 0x4f555e,
+                cloudColor: 0xffffff,
+                cloudOpacity: 0.9,
+                mountainTint: 0xffffff,
+                starOpacity: 0,
+                headlights: false,
+                dotColor: '#86efac'
+            },
+            sunset: {
+                skyTop: 0x35558c,
+                skyHorizon: 0xffab70,
+                skyBottom: 0xeba17b,
+                fog: 0xe9ac85,
+                fogDensity: 0.0025,
+                sunColor: 0xffd08b,
+                skyGlow: 0xff8b4c,
+                sunLight: 0xffb36a,
+                sunYOffset: 26,
+                sunXOffset: -150,
+                hemiSky: 0xffd3af,
+                hemiGround: 0x5d4a3a,
+                hemiIntensity: 0.56,
+                dirIntensity: 2.05,
+                exposure: 1.0,
+                sunScale: 78,
+                road: 0x4f4e56,
+                cloudColor: 0xffc09d,
+                cloudOpacity: 0.9,
+                mountainTint: 0xffcbb0,
+                starOpacity: 0.05,
+                headlights: false,
+                dotColor: '#fbbf24'
+            },
+            night: {
+                skyTop: 0x060d1c,
+                skyHorizon: 0x1d3354,
+                skyBottom: 0x0e1a2b,
+                fog: 0x101d31,
+                fogDensity: 0.0027,
+                sunColor: 0xdfe9ff,
+                skyGlow: 0x7fa6ef,
+                sunLight: 0x9db9ea,
+                sunYOffset: 86,
+                sunXOffset: 108,
+                hemiSky: 0x516c9f,
+                hemiGround: 0x1a2521,
+                hemiIntensity: 0.42,
+                dirIntensity: 0.62,
+                exposure: 1.0,
+                sunScale: 52,
+                road: 0x3a404b,
+                cloudColor: 0x2a3c58,
+                cloudOpacity: 0.55,
+                mountainTint: 0x5b7196,
+                starOpacity: 0.9,
+                headlights: true,
+                dotColor: '#93c5fd'
+            }
+        };
+
+        // Four Seasons Presets (sRGB values)
+        const SEASON_PRESETS = {
+            spring: {
+                terrain: 0x699846,
+                terrainHigh: 0x93bd5e,
+                earthBank: 0x8c775a,
+                verge: 0xaea186,
+                leafMain: 0x467b45,
+                leafTop: 0x74a55d,
+                blossom: 0xf2b3c5,
+                pineDark: 0x2c5940,
+                pineMid: 0x3f6f4b,
+                pineTop: 0x5c8d58,
+                shrub: 0x5c8848,
+                trunk: 0x5a4636,
+                rock: 0x9a9b9d,
+                roadTint: 0xffffff
+            },
+            summer: {
+                terrain: 0x56863a,
+                terrainHigh: 0x7ea84a,
+                earthBank: 0x846e51,
+                verge: 0xa79a80,
+                leafMain: 0x3d6f38,
+                leafTop: 0x65954a,
+                blossom: 0x78a052,
+                pineDark: 0x275235,
+                pineMid: 0x37663f,
+                pineTop: 0x517d45,
+                shrub: 0x4a7336,
+                trunk: 0x54402f,
+                rock: 0x959695,
+                roadTint: 0xffffff
+            },
+            autumn: {
+                terrain: 0x957c42,
+                terrainHigh: 0xbc9c53,
+                earthBank: 0x81634a,
+                verge: 0xa99376,
+                leafMain: 0xc35c2a,
+                leafTop: 0xe59a3f,
+                blossom: 0xf0b84e,
+                pineDark: 0x35543b,
+                pineMid: 0x456847,
+                pineTop: 0x5d7d4f,
+                shrub: 0xb3582c,
+                trunk: 0x4b382b,
+                rock: 0x918d88,
+                roadTint: 0xffffff
+            },
+            winter: {
+                terrain: 0xdfe8ee,
+                terrainHigh: 0xf5f9fc,
+                earthBank: 0x97a2ab,
+                verge: 0xdce7ef,
+                leafMain: 0xb3c1cb,
+                leafTop: 0xf2f7fb,
+                blossom: 0xdde8f0,
+                pineDark: 0x2f4e48,
+                pineMid: 0x3e6159,
+                pineTop: 0xeef5f9,
+                shrub: 0xd3dfe8,
+                trunk: 0x4f4338,
+                rock: 0xa8b1b8,
+                roadTint: 0xe9f1f9
+            }
+        };
+
         // ==========================================
-        // 2. PROCEDURAL ROAD SPLINE & TERRAIN MATH
+        // 2. PROCEDURAL ROAD SPLINE, TERRAIN & SURFACE MATH
         // ==========================================
         function hash1(n) {
             const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
@@ -377,9 +738,9 @@
             const d = -z;
             const amp = (ROAD_PROFILES[state.roadStyle] || ROAD_PROFILES.normal).hillAmp;
             return (
-                Math.sin(d * 0.0055) * 24 +
-                Math.cos(d * 0.013) * 9 +
-                Math.sin(d * 0.024) * 3.5
+                Math.sin(d * 0.0038) * 17 +
+                Math.cos(d * 0.0085) * 6 +
+                Math.sin(d * 0.017) * 2.2
             ) * amp;
         }
 
@@ -390,216 +751,727 @@
         }
 
         /**
-         * Evaluates terrain elevation at any (x, z) world coordinate.
-         * Creates SlowRoads-style asymmetric valley cuts: a hillside rising on one side
-         * and a scenic valley drop-off on the opposite side where guardrails appear.
+         * Visual terrain elevation. The corridor around the road is flat and sits
+         * slightly below the road ribbon, then smoothly blends into rolling hills.
          */
         function getTerrainHeight(x, z) {
             const roadX = getRoadX(z);
             const roadY = getRoadY(z);
             const signedOffset = x - roadX;
             const distFromRoad = Math.abs(signedOffset);
-            const halfRoad = CONFIG.ROAD_WIDTH * 0.5 + 0.8;
+            const corridor = CONFIG.CORRIDOR_HALF;
 
-            if (distFromRoad <= halfRoad) {
-                return roadY - 0.02;
+            if (distFromRoad <= corridor) {
+                return roadY - 0.10;
             }
 
-            // Smooth blend from road shoulder into surrounding hills
-            const t = Math.min(1, (distFromRoad - halfRoad) / 34.0);
+            const t = Math.min(1, (distFromRoad - corridor) / 42.0);
             const smoothBlend = t * t * (3 - 2 * t);
-
             const d = -z;
-            // Broad, sweeping smooth rolling hills (avoiding spiky high-frequency noise)
+
+            // Broad, smooth rolling hills
             const rollingHills =
-                Math.sin(x * 0.014 + d * 0.0045) * 18 +
+                Math.sin(x * 0.014 + d * 0.0045) * 22 +
                 Math.cos(x * 0.026 - d * 0.0075) * 9 +
-                Math.sin((x - d) * 0.009) * 13;
+                Math.sin((x - d) * 0.009) * 14;
 
-            // Asymmetric terrain tilt: one side rises into a grassy slope, the other dips into a valley
+            // Asymmetric valley tilt: one side climbs, the other drops into a valley
             const valleyTilt = Math.sin(d * 0.0032);
-            const sideBias = (signedOffset / 55.0) * valleyTilt * 16.0;
+            const sideBias = (signedOffset / 55.0) * valleyTilt * 18.0;
 
-            // Distant gentle mountain horizon
-            const outerHorizon = Math.max(0, (distFromRoad - 85) * 0.14);
+            // Gentle outer mountain shoulder
+            const outerHorizon = Math.max(0, (distFromRoad - 95) * 0.16);
 
-            return roadY - 0.25 + smoothBlend * (rollingHills + sideBias + outerHorizon);
+            return roadY - 0.10 + smoothBlend * (rollingHills + sideBias + outerHorizon);
         }
 
+        /**
+         * Driveable surface height: the top of the asphalt and gravel verge inside
+         * the road corridor, blended back into the visual terrain at the edges.
+         */
+        function getSurfaceHeight(x, z) {
+            const roadX = getRoadX(z);
+            const roadTop = getRoadY(z) + 0.055;
+            const dist = Math.abs(x - roadX);
+            const corridor = CONFIG.CORRIDOR_HALF;
+
+            if (dist <= corridor) {
+                return roadTop;
+            }
+
+            const terrainY = getTerrainHeight(x, z);
+            const t = Math.min(1, (dist - corridor) / 2.2);
+            const s = t * t * (3 - 2 * t);
+            return THREE.MathUtils.lerp(roadTop, terrainY, s);
+        }
+
+        // Lateral terrain sample offsets: dense near the road, wide at the horizon.
+        const TERRAIN_OFFSETS = (() => {
+            const inner = [0, 5.6, 7.4, 8.2, 9.4, 11, 13.2, 16, 19.5, 24, 29.5, 36, 44, 54, 66, 81, 99, 121, 147, 177, 212, 250, 300];
+            return inner.slice(1).reverse().map(v => -v).concat(inner);
+        })();
+
         // ==========================================
-        // 3. THREE.JS SCENE, LIGHTING & ATMOSPHERES
+        // 3. RENDERER, LIGHTING, SKY & ATMOSPHERE
         // ==========================================
         const canvas = document.getElementById('game-canvas');
-        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+        const renderer = new THREE.WebGLRenderer({
+            canvas,
+            antialias: true,
+            powerPreference: 'high-performance'
+        });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = TIME_PRESETS.midday.exposure;
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.3, 680);
+        const camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.3, 1400);
 
-        // Soft natural outdoor hemisphere + sun lighting
-        const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x5c6b45, 1.05);
+        const INITIAL_TIME = TIME_PRESETS.midday;
+        scene.background = new THREE.Color(INITIAL_TIME.fog);
+        scene.fog = new THREE.FogExp2(0xffffff, INITIAL_TIME.fogDensity);
+        scene.fog.color.copy(srgb(INITIAL_TIME.fog));
+
+        // Soft outdoor hemisphere light + warm directional sun
+        const hemiLight = new THREE.HemisphereLight(srgb(INITIAL_TIME.hemiSky), srgb(INITIAL_TIME.hemiGround), INITIAL_TIME.hemiIntensity);
         scene.add(hemiLight);
 
-        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        const dirLight = new THREE.DirectionalLight(srgb(INITIAL_TIME.sunLight), INITIAL_TIME.dirIntensity);
         dirLight.castShadow = true;
         dirLight.shadow.mapSize.width = 1024;
         dirLight.shadow.mapSize.height = 1024;
         dirLight.shadow.camera.near = 10;
-        dirLight.shadow.camera.far = 220;
-        const shadowRange = 65;
+        dirLight.shadow.camera.far = 260;
+        const shadowRange = 62;
         dirLight.shadow.camera.left = -shadowRange;
         dirLight.shadow.camera.right = shadowRange;
         dirLight.shadow.camera.top = shadowRange;
         dirLight.shadow.camera.bottom = -shadowRange;
+        dirLight.shadow.bias = -0.0005;
+        dirLight.shadow.normalBias = 0.04;
         scene.add(dirLight);
         scene.add(dirLight.target);
 
-        // Celestial Sun / Moon Sphere
-        const sunGeo = new THREE.SphereGeometry(22, 24, 24);
-        const sunMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, transparent: true, opacity: 0.78 });
-        const sunMesh = new THREE.Mesh(sunGeo, sunMat);
+        // ---------- Procedural texture helpers ----------
+        function makeCanvasTexture(width, height, drawFn) {
+            const c = document.createElement('canvas');
+            c.width = width;
+            c.height = height;
+            const ctx = c.getContext('2d');
+            drawFn(ctx, width, height);
+            const tex = new THREE.CanvasTexture(c);
+            tex.encoding = THREE.sRGBEncoding;
+            tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+            return tex;
+        }
+
+        function createGlowTexture() {
+            return makeCanvasTexture(128, 128, (ctx, w, h) => {
+                ctx.clearRect(0, 0, w, h);
+                const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+                g.addColorStop(0.0, 'rgba(255,255,255,1)');
+                g.addColorStop(0.14, 'rgba(255,255,255,0.96)');
+                g.addColorStop(0.30, 'rgba(255,255,255,0.46)');
+                g.addColorStop(0.58, 'rgba(255,255,255,0.13)');
+                g.addColorStop(1.0, 'rgba(255,255,255,0)');
+                ctx.fillStyle = g;
+                ctx.fillRect(0, 0, w, h);
+            });
+        }
+
+        function createCloudTexture() {
+            return makeCanvasTexture(256, 128, (ctx, w, h) => {
+                ctx.clearRect(0, 0, w, h);
+                const puffs = [
+                    [0.50, 0.60, 0.235, 0.20],
+                    [0.34, 0.64, 0.185, 0.155],
+                    [0.67, 0.65, 0.175, 0.145],
+                    [0.43, 0.46, 0.18, 0.19],
+                    [0.59, 0.48, 0.16, 0.165],
+                    [0.26, 0.69, 0.12, 0.10],
+                    [0.77, 0.69, 0.115, 0.095]
+                ];
+                puffs.forEach(([cx, cy, rx, ry]) => {
+                    ctx.save();
+                    ctx.translate(cx * w, cy * h);
+                    ctx.scale(1, ry / rx);
+                    const radius = rx * w;
+                    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+                    g.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+                    g.addColorStop(0.48, 'rgba(255,255,255,0.58)');
+                    g.addColorStop(1.0, 'rgba(255,255,255,0)');
+                    ctx.fillStyle = g;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                });
+            });
+        }
+
+        function createPlateTexture(text, bg, fg) {
+            return makeCanvasTexture(256, 96, (ctx, w, h) => {
+                ctx.fillStyle = bg || '#f4f0e6';
+                ctx.fillRect(0, 0, w, h);
+                ctx.strokeStyle = '#2a333b';
+                ctx.lineWidth = 7;
+                ctx.strokeRect(6, 6, w - 12, h - 12);
+                ctx.fillStyle = fg || '#1f2933';
+                let fontSize = 40;
+                ctx.font = `700 ${fontSize}px "Space Mono", monospace`;
+                while (ctx.measureText(text).width > w - 34 && fontSize > 14) {
+                    fontSize -= 2;
+                    ctx.font = `700 ${fontSize}px "Space Mono", monospace`;
+                }
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(text, w / 2, h / 2 + 2);
+            });
+        }
+
+        const glowTexture = createGlowTexture();
+        const cloudTexture = createCloudTexture();
+
+        // ---------- Gradient sky dome ----------
+        const skyUniforms = {
+            topColor: { value: srgb(INITIAL_TIME.skyTop) },
+            horizonColor: { value: srgb(INITIAL_TIME.skyHorizon) },
+            bottomColor: { value: srgb(INITIAL_TIME.skyBottom) },
+            glowColor: { value: srgb(INITIAL_TIME.skyGlow) },
+            sunDirection: { value: new THREE.Vector3(-0.3, 0.3, -1).normalize() }
+        };
+
+        const skyDome = new THREE.Mesh(
+            new THREE.SphereGeometry(860, 32, 20),
+            new THREE.ShaderMaterial({
+                uniforms: skyUniforms,
+                side: THREE.BackSide,
+                depthWrite: false,
+                depthTest: false,
+                fog: false,
+                vertexShader: `
+                    varying vec3 vDir;
+                    void main() {
+                        vDir = normalize(position);
+                        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+                    }
+                `,
+                fragmentShader: `
+                    uniform vec3 topColor;
+                    uniform vec3 horizonColor;
+                    uniform vec3 bottomColor;
+                    uniform vec3 glowColor;
+                    uniform vec3 sunDirection;
+                    varying vec3 vDir;
+
+                    void main() {
+                        vec3 d = normalize(vDir);
+                        float h = d.y;
+                        vec3 col = mix(horizonColor, topColor, smoothstep(0.0, 0.42, h));
+                        col = mix(col, bottomColor, 1.0 - smoothstep(-0.24, 0.0, h));
+
+                        vec3 sd = normalize(sunDirection);
+                        float s = max(dot(d, sd), 0.0);
+                        float halo = pow(s, 5.0) * 0.20 + pow(s, 46.0) * 0.48;
+                        float horizonGlow = pow(1.0 - clamp(abs(h), 0.0, 1.0), 6.0) * pow(s, 3.0) * 0.16;
+                        col += glowColor * (halo + horizonGlow);
+                        gl_FragColor = vec4(col, 1.0);
+                        #include <tonemapping_fragment>
+                        #include <encodings_fragment>
+                    }
+                `
+            })
+        );
+        skyDome.frustumCulled = false;
+        skyDome.renderOrder = -100;
+        scene.add(skyDome);
+
+        // ---------- Sun / Moon glow sprite ----------
+        const sunMat = new THREE.SpriteMaterial({
+            map: glowTexture,
+            color: srgb(INITIAL_TIME.sunColor),
+            transparent: true,
+            opacity: 1.0,
+            depthWrite: false,
+            depthTest: true,
+            blending: THREE.AdditiveBlending,
+            fog: false
+        });
+        const sunMesh = new THREE.Sprite(sunMat);
+        sunMesh.scale.set(INITIAL_TIME.sunScale, INITIAL_TIME.sunScale, 1);
+        sunMesh.renderOrder = -40;
         scene.add(sunMesh);
 
-        // Day & Night Cycle Presets (Sunrise, Midday, Sunset, Night)
-        const TIME_PRESETS = {
-            sunrise: {
-                sky: 0xf6c5a8,
-                fog: 0xedb89a,
-                fogDensity: 0.0023,
-                sunColor: 0xffe4b5,
-                sunLight: 0xffcfa3,
-                sunYOffset: 24,
-                sunXOffset: 135,
-                lightTint: 0xffe4cc,
-                hemiSky: 0xffe4d6,
-                hemiGround: 0x5c5346,
-                road: 0x4f4e56,
-                headlights: false,
-                dotColor: '#fdba74'
-            },
-            midday: {
-                sky: 0xe6f0ec,
-                fog: 0xdce8e2,
-                fogDensity: 0.0020,
-                sunColor: 0xffffff,
-                sunLight: 0xfffbeb,
-                sunYOffset: 95,
-                sunXOffset: -75,
-                lightTint: 0xffffff,
-                hemiSky: 0xf8fafc,
-                hemiGround: 0x5a6e3a,
-                road: 0x565c66,
-                headlights: false,
-                dotColor: '#86efac'
-            },
-            sunset: {
-                sky: 0xf2b880,
-                fog: 0xe8a872,
-                fogDensity: 0.0023,
-                sunColor: 0xffe8b3,
-                sunLight: 0xffcf87,
-                sunYOffset: 20,
-                sunXOffset: -135,
-                lightTint: 0xffd7b5,
-                hemiSky: 0xffe4c4,
-                hemiGround: 0x5c4d32,
-                road: 0x4e4c52,
-                headlights: false,
-                dotColor: '#fcd34d'
-            },
-            night: {
-                sky: 0x131c2b,
-                fog: 0x192336,
-                fogDensity: 0.0025,
-                sunColor: 0xe2e8f0,
-                sunLight: 0x8fa8c8,
-                sunYOffset: 68,
-                sunXOffset: 95,
-                lightTint: 0x647896,
-                hemiSky: 0x334155,
-                hemiGround: 0x16201a,
-                road: 0x262930,
-                headlights: true,
-                dotColor: '#93c5fd'
-            }
-        };
+        // ---------- Night stars ----------
+        const starGeo = new THREE.BufferGeometry();
+        const STAR_COUNT = 520;
+        const starPositions = new Float32Array(STAR_COUNT * 3);
+        let starSeed = 48271;
+        function starRand() {
+            starSeed = (starSeed * 16807) % 2147483647;
+            return (starSeed - 1) / 2147483646;
+        }
+        for (let i = 0; i < STAR_COUNT; i++) {
+            const az = starRand() * Math.PI * 2;
+            const el = 0.04 + starRand() * Math.PI * 0.47;
+            const r = 820;
+            starPositions[i * 3] = Math.cos(el) * Math.cos(az) * r;
+            starPositions[i * 3 + 1] = Math.sin(el) * r;
+            starPositions[i * 3 + 2] = Math.cos(el) * Math.sin(az) * r;
+        }
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        const starMat = new THREE.PointsMaterial({
+            color: srgb(0xdfe9ff),
+            size: 2.1,
+            sizeAttenuation: false,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            fog: false
+        });
+        const starField = new THREE.Points(starGeo, starMat);
+        starField.frustumCulled = false;
+        starField.renderOrder = -30;
+        scene.add(starField);
 
-        // Four Seasons Palette Presets (Spring, Summer, Autumn, Winter)
-        const SEASON_PRESETS = {
-            spring: {
-                terrain: 0x89b04b,
-                terrainHigh: 0xa8cc62,
-                earthBank: 0x857358,
-                verge: 0x9e937b,
-                foliageBottom: 0x4b7844,
-                foliageTop: 0x6ea35c,
-                shrub: 0xd9829b, // Spring blossom accents
-                roadWinterTint: 0xffffff
-            },
-            summer: {
-                terrain: 0x7d9b44,
-                terrainHigh: 0x9bb356,
-                earthBank: 0x7a6b52,
-                verge: 0x9c927a,
-                foliageBottom: 0x3b5936,
-                foliageTop: 0x4d7042,
-                shrub: 0x4b6e35,
-                roadWinterTint: 0xffffff
-            },
-            autumn: {
-                terrain: 0xa6833c,
-                terrainHigh: 0xc49a45,
-                earthBank: 0x75593c,
-                verge: 0x968163,
-                foliageBottom: 0xb55428,
-                foliageTop: 0xd9822b,
-                shrub: 0xc2410c,
-                roadWinterTint: 0xffffff
-            },
-            winter: {
-                terrain: 0xdde6ed,
-                terrainHigh: 0xf4f8fb,
-                earthBank: 0x8b959e,
-                verge: 0xcbd5e1,
-                foliageBottom: 0x3a5248,
-                foliageTop: 0xdbe6ee, // Snow-dusted pine tops
-                shrub: 0xcbd5e1,
-                roadWinterTint: 0xdbeafe
-            }
-        };
+        // ---------- Soft cloud sprites ----------
+        const cloudMat = new THREE.SpriteMaterial({
+            map: cloudTexture,
+            color: srgb(INITIAL_TIME.cloudColor),
+            transparent: true,
+            opacity: INITIAL_TIME.cloudOpacity,
+            depthWrite: false,
+            fog: false
+        });
+        const cloudGroup = new THREE.Group();
+        // Angles are relative to the car's forward axis (local -Z), so clouds stay in view
+        const CLOUD_DEFS = [
+            { angle: 2.70, radius: 420, y: 178, sx: 140, sy: 58 },
+            { angle: 3.10, radius: 390, y: 124, sx: 158, sy: 66 },
+            { angle: 3.42, radius: 430, y: 196, sx: 168, sy: 70 },
+            { angle: 3.72, radius: 360, y: 106, sx: 132, sy: 54 },
+            { angle: 4.02, radius: 410, y: 166, sx: 176, sy: 74 },
+            { angle: 4.30, radius: 380, y: 134, sx: 150, sy: 62 },
+            { angle: 4.58, radius: 440, y: 214, sx: 124, sy: 50 },
+            { angle: 4.86, radius: 370, y: 112, sx: 164, sy: 68 },
+            { angle: 5.14, radius: 420, y: 186, sx: 156, sy: 64 },
+            { angle: 5.44, radius: 355, y: 140, sx: 138, sy: 58 },
+            { angle: 5.76, radius: 405, y: 202, sx: 172, sy: 72 },
+            { angle: 6.08, radius: 395, y: 128, sx: 146, sy: 60 },
+            { angle: 0.40, radius: 430, y: 176, sx: 160, sy: 66 },
+            { angle: 1.55, radius: 400, y: 190, sx: 150, sy: 60 },
+            { angle: 2.10, radius: 440, y: 150, sx: 170, sy: 70 }
+        ];
+        CLOUD_DEFS.forEach(def => {
+            const sprite = new THREE.Sprite(cloudMat);
+            sprite.position.set(
+                Math.cos(def.angle) * def.radius,
+                def.y,
+                Math.sin(def.angle) * def.radius
+            );
+            sprite.scale.set(def.sx, def.sy, 1);
+            sprite.renderOrder = -20;
+            cloudGroup.add(sprite);
+        });
+        scene.add(cloudGroup);
 
-        scene.fog = new THREE.FogExp2(TIME_PRESETS.midday.fog, TIME_PRESETS.midday.fogDensity);
-        scene.background = new THREE.Color(TIME_PRESETS.midday.sky);
+        // ---------- Layered distant mountain rings ----------
+        function createMountainRing(radius, minH, maxH, colorLow, colorHigh, seed, segments) {
+            const positions = [];
+            const colors = [];
+            const indices = [];
+            const cLow = srgb(colorLow);
+            const cHigh = srgb(colorHigh);
+
+            for (let i = 0; i <= segments; i++) {
+                const a = (i / segments) * Math.PI * 2;
+                const raw =
+                    0.50 +
+                    0.27 * Math.sin(a * 4.0 + seed) +
+                    0.16 * Math.sin(a * 9.0 + seed * 1.7) +
+                    0.10 * Math.sin(a * 17.0 + seed * 0.6) +
+                    0.07 * Math.sin(a * 29.0 + seed * 2.2);
+                const n = Math.max(0, Math.min(1, raw));
+                const h = minH + (maxH - minH) * n;
+                const x = Math.cos(a) * radius;
+                const z = Math.sin(a) * radius;
+                positions.push(x, -175, z, x, h, z);
+                colors.push(cLow.r, cLow.g, cLow.b, cHigh.r, cHigh.g, cHigh.b);
+                if (i < segments) {
+                    const k = i * 2;
+                    indices.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+                }
+            }
+
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+            geo.setIndex(indices);
+            return geo;
+        }
+
+        const mountainMatInner = new THREE.MeshBasicMaterial({
+            vertexColors: true,
+            side: THREE.DoubleSide,
+            fog: true,
+            color: srgb(INITIAL_TIME.mountainTint)
+        });
+        const mountainMatOuter = new THREE.MeshBasicMaterial({
+            vertexColors: true,
+            side: THREE.DoubleSide,
+            fog: true,
+            color: srgb(INITIAL_TIME.mountainTint)
+        });
+        const mountainMaterialList = [mountainMatInner, mountainMatOuter];
+        const mountainGroup = new THREE.Group();
+        const innerRidge = new THREE.Mesh(
+            createMountainRing(435, 58, 128, 0xaac2d7, 0x7191ae, 1.7, 168),
+            mountainMatInner
+        );
+        const outerRidge = new THREE.Mesh(
+            createMountainRing(565, 98, 212, 0xbdd2e4, 0x86a5c4, 4.3, 196)
+        , mountainMatOuter);
+        innerRidge.frustumCulled = false;
+        outerRidge.frustumCulled = false;
+        mountainGroup.add(innerRidge);
+        mountainGroup.add(outerRidge);
+        scene.add(mountainGroup);
+
+        // ---------- Winter snow particles ----------
+        const SNOW_COUNT = 620;
+        const snowPositions = new Float32Array(SNOW_COUNT * 3);
+        const snowFlakes = [];
+        for (let i = 0; i < SNOW_COUNT; i++) {
+            const x = (Math.random() - 0.5) * 84;
+            const y = -8 + Math.random() * 40;
+            const z = -58 + Math.random() * 76;
+            snowPositions[i * 3] = x;
+            snowPositions[i * 3 + 1] = y;
+            snowPositions[i * 3 + 2] = z;
+            snowFlakes.push({
+                speed: 1.3 + Math.random() * 2.4,
+                drift: 0.25 + Math.random() * 0.8,
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+        const snowGeo = new THREE.BufferGeometry();
+        snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+        const snowMat = new THREE.PointsMaterial({
+            map: glowTexture,
+            color: srgb(0xffffff),
+            size: 0.42,
+            sizeAttenuation: true,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            fog: true
+        });
+        const snowPoints = new THREE.Points(snowGeo, snowMat);
+        snowPoints.frustumCulled = false;
+        snowPoints.visible = false;
+        scene.add(snowPoints);
 
         // ==========================================
-        // 4. MULTI-VEHICLE BUILDER (CAR, MOTORCYCLE, BUS)
+        // 4. ALBEDO TEXTURES, MATERIALS & SHARED GEOMETRIES
+        // ==========================================
+        function createGrassDetailTexture() {
+            const tex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+                ctx.fillStyle = '#f2f2ee';
+                ctx.fillRect(0, 0, w, h);
+                for (let i = 0; i < 4200; i++) {
+                    const x = Math.random() * w;
+                    const y = Math.random() * h;
+                    const shade = 214 + Math.floor(Math.random() * 40);
+                    ctx.fillStyle = `rgb(${shade - 4}, ${shade + 2}, ${shade - 8})`;
+                    ctx.fillRect(x, y, 1.6, 2.4 + Math.random() * 2.4);
+                }
+                for (let i = 0; i < 24; i++) {
+                    const x = Math.random() * w;
+                    const y = Math.random() * h;
+                    const r = 26 + Math.random() * 44;
+                    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+                    g.addColorStop(0, 'rgba(170,178,150,0.10)');
+                    g.addColorStop(1, 'rgba(170,178,150,0)');
+                    ctx.fillStyle = g;
+                    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+                }
+            });
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(58, 3.2);
+            return tex;
+        }
+
+        function createAsphaltTexture() {
+            const tex = makeCanvasTexture(256, 256, (ctx, w, h) => {
+                ctx.fillStyle = '#f2f2f2';
+                ctx.fillRect(0, 0, w, h);
+                for (let i = 0; i < 5200; i++) {
+                    const x = Math.random() * w;
+                    const y = Math.random() * h;
+                    const v = 215 + Math.floor(Math.random() * 40);
+                    ctx.fillStyle = `rgb(${v},${v},${v})`;
+                    ctx.fillRect(x, y, 1 + Math.random() * 1.3, 1 + Math.random() * 1.3);
+                }
+                for (let i = 0; i < 18; i++) {
+                    const x = Math.random() * w;
+                    const y = Math.random() * h;
+                    const r = 18 + Math.random() * 36;
+                    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+                    g.addColorStop(0, 'rgba(110,116,124,0.10)');
+                    g.addColorStop(1, 'rgba(110,116,124,0)');
+                    ctx.fillStyle = g;
+                    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+                }
+            });
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(3, 9);
+            return tex;
+        }
+
+        const grassDetailTex = createGrassDetailTexture();
+        const asphaltTex = createAsphaltTexture();
+        const plateMat = new THREE.MeshStandardMaterial({
+            map: createPlateTexture('ZEN · 01'),
+            roughness: 0.58,
+            metalness: 0.04
+        });
+        const busSignMat = new THREE.MeshBasicMaterial({
+            map: createPlateTexture('Z E N L I N E', '#23425c', '#f4f1e8')
+        });
+
+        // Shared landscape materials
+        const terrainMat = new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: grassDetailTex,
+            vertexColors: true,
+            roughness: 0.95,
+            metalness: 0.0
+        });
+        const roadMat = new THREE.MeshStandardMaterial({
+            color: srgb(TIME_PRESETS.midday.road),
+            map: asphaltTex,
+            roughness: 0.84,
+            metalness: 0.03
+        });
+        const vergeMat = new THREE.MeshStandardMaterial({
+            color: srgb(SEASON_PRESETS.summer.verge),
+            roughness: 0.96,
+            metalness: 0.0
+        });
+        const lineMat = new THREE.MeshStandardMaterial({
+            color: srgb(0xf1f2ee),
+            roughness: 0.62,
+            metalness: 0.0
+        });
+        const guardrailMat = new THREE.MeshStandardMaterial({
+            color: srgb(0xc8d1d9),
+            roughness: 0.4,
+            metalness: 0.32,
+            side: THREE.DoubleSide
+        });
+        const guardrailPostMat = new THREE.MeshStandardMaterial({
+            color: srgb(0x59636e),
+            roughness: 0.72,
+            metalness: 0.22
+        });
+        const delineatorWhiteMat = new THREE.MeshStandardMaterial({
+            color: srgb(0xf2f4f3),
+            roughness: 0.62,
+            metalness: 0.0
+        });
+        const delineatorCapMat = new THREE.MeshStandardMaterial({
+            color: srgb(0x252b32),
+            roughness: 0.7,
+            metalness: 0.0
+        });
+        const reflectorMat = new THREE.MeshBasicMaterial({
+            color: srgb(0xff8a2e)
+        });
+
+        const trunkMat = new THREE.MeshStandardMaterial({
+            color: srgb(SEASON_PRESETS.summer.trunk),
+            roughness: 0.92,
+            flatShading: true
+        });
+        const pineDarkMat = new THREE.MeshStandardMaterial({
+            color: srgb(SEASON_PRESETS.summer.pineDark),
+            roughness: 0.9,
+            flatShading: true
+        });
+        const pineMidMat = new THREE.MeshStandardMaterial({
+            color: srgb(SEASON_PRESETS.summer.pineMid),
+            roughness: 0.9,
+            flatShading: true
+        });
+        const pineTopMat = new THREE.MeshStandardMaterial({
+            color: srgb(SEASON_PRESETS.summer.pineTop),
+            roughness: 0.88,
+            flatShading: true
+        });
+        const leafMainMat = new THREE.MeshStandardMaterial({
+            color: srgb(SEASON_PRESETS.summer.leafMain),
+            roughness: 0.9,
+            flatShading: true
+        });
+        const leafTopMat = new THREE.MeshStandardMaterial({
+            color: srgb(SEASON_PRESETS.summer.leafTop),
+            roughness: 0.88,
+            flatShading: true
+        });
+        const blossomMat = new THREE.MeshStandardMaterial({
+            color: srgb(SEASON_PRESETS.summer.blossom),
+            roughness: 0.88,
+            flatShading: true
+        });
+        const shrubMat = new THREE.MeshStandardMaterial({
+            color: srgb(SEASON_PRESETS.summer.shrub),
+            roughness: 0.92,
+            flatShading: true
+        });
+        const rockMat = new THREE.MeshStandardMaterial({
+            color: srgb(SEASON_PRESETS.summer.rock),
+            roughness: 0.94,
+            flatShading: true
+        });
+
+        // Shared vegetation and roadside geometries (never disposed per chunk)
+        const treeTrunkGeo = new THREE.CylinderGeometry(0.13, 0.23, 1.8, 6);
+        const pineLowerGeo = new THREE.ConeGeometry(1.6, 2.6, 7);
+        const pineMidGeo = new THREE.ConeGeometry(1.22, 2.25, 7);
+        const pineTopGeo = new THREE.ConeGeometry(0.82, 1.95, 7);
+        const canopyBlobGeo = new THREE.IcosahedronGeometry(1.12, 1);
+        const shrubGeo = new THREE.IcosahedronGeometry(0.8, 1);
+        const rockGeo = new THREE.DodecahedronGeometry(0.55, 0);
+        const railPostGeo = new THREE.BoxGeometry(0.12, 0.86, 0.14);
+        const delineatorPostGeo = new THREE.BoxGeometry(0.10, 0.82, 0.09);
+        const delineatorCapGeo = new THREE.BoxGeometry(0.115, 0.14, 0.105);
+        const delineatorBandGeo = new THREE.BoxGeometry(0.108, 0.10, 0.098);
+
+        // Precompute linear colors for faster vertex tinting
+        const _tmpColor = new THREE.Color();
+        const _baseGrass = new THREE.Color();
+        const _highGrass = new THREE.Color();
+        const _earthBank = new THREE.Color();
+        const _gravelVerge = new THREE.Color();
+
+        function getTerrainVertexColor(worldX, worldY, worldZ, seasonPreset) {
+            const sp = seasonPreset || SEASON_PRESETS[state.season] || SEASON_PRESETS.summer;
+            const roadX = getRoadX(worldZ);
+            const roadY = getRoadY(worldZ);
+            const distFromRoad = Math.abs(worldX - roadX);
+            const relHeight = worldY - roadY;
+            const corridorEdge = CONFIG.ROAD_WIDTH * 0.5 + 1.15;
+
+            _baseGrass.setHex(sp.terrain).convertSRGBToLinear();
+            _highGrass.setHex(sp.terrainHigh).convertSRGBToLinear();
+            _earthBank.setHex(sp.earthBank).convertSRGBToLinear();
+            _gravelVerge.setHex(sp.verge).convertSRGBToLinear();
+
+            if (distFromRoad < corridorEdge + 0.2) {
+                return _tmpColor.copy(_gravelVerge);
+            }
+
+            if (distFromRoad < corridorEdge + 1.9) {
+                const t = Math.min(1, Math.max(0, (distFromRoad - (corridorEdge + 0.2)) / 1.7));
+                const s = t * t * (3 - 2 * t);
+                return _tmpColor.copy(_gravelVerge).lerp(_baseGrass, s);
+            }
+
+            const slopeX = (getTerrainHeight(worldX + 2.0, worldZ) - worldY) / 2.0;
+            const slopeZ = (getTerrainHeight(worldX, worldZ + 2.0) - worldY) / 2.0;
+            const slope = Math.hypot(slopeX, slopeZ);
+            const patch = Math.sin(worldX * 0.045 + worldZ * 0.02) * 0.5 + 0.5;
+            const patch2 = Math.sin(worldX * 0.017 - worldZ * 0.031 + 1.7) * 0.5 + 0.5;
+
+            if (slope > 0.46 && relHeight > 0.5 && relHeight < 14) {
+                const earthBlend = Math.min(0.78, (slope - 0.46) * 1.25);
+                _tmpColor.copy(_baseGrass).lerp(_earthBank, earthBlend);
+            } else {
+                const elevBlend = THREE.MathUtils.clamp((relHeight + 10) / 30, 0, 1);
+                const mixAmount = THREE.MathUtils.clamp(elevBlend * 0.62 + patch * 0.20 + patch2 * 0.14, 0, 1);
+                _tmpColor.copy(_baseGrass).lerp(_highGrass, mixAmount);
+            }
+
+            const shade = 0.95 + patch2 * 0.08;
+            _tmpColor.multiplyScalar(shade);
+            return _tmpColor;
+        }
+
+        // ==========================================
+        // 5. MULTI-VEHICLE BUILDER (CAR, MOTORCYCLE, BUS)
         // ==========================================
         const carGroup = new THREE.Group();
         const carBodyGroup = new THREE.Group();
         carGroup.add(carBodyGroup);
 
         // Shared vehicle materials
-        const chassisMat = new THREE.MeshStandardMaterial({ color: 0xf2f2ef, roughness: 0.36, metalness: 0.12 });
-        const motoPaintMat = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.28, metalness: 0.25 });
-        const busPaintMat = new THREE.MeshStandardMaterial({ color: 0xf5f5f0, roughness: 0.4, metalness: 0.1 });
-        const busStripeMat = new THREE.MeshStandardMaterial({ color: 0x2b6cb0, roughness: 0.45 });
-        const accentMat = new THREE.MeshStandardMaterial({ color: 0x1c1e22, roughness: 0.65, metalness: 0.15 });
-        const glassMat = new THREE.MeshStandardMaterial({ color: 0x5c6470, roughness: 0.18, metalness: 0.55 });
-        const headlightMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        const taillightMat = new THREE.MeshBasicMaterial({ color: 0x3b1214 });
-        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.85 });
-        const rimMat = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.35, metalness: 0.6 });
+        const chassisMat = new THREE.MeshStandardMaterial({ color: srgb(0xf0ede5), roughness: 0.32, metalness: 0.05 });
+        const motoPaintMat = new THREE.MeshStandardMaterial({ color: srgb(0xd83a48), roughness: 0.28, metalness: 0.12 });
+        const busPaintMat = new THREE.MeshStandardMaterial({ color: srgb(0xf4f1e8), roughness: 0.36, metalness: 0.04 });
+        const busStripeMat = new THREE.MeshStandardMaterial({ color: srgb(0x2c6fae), roughness: 0.42, metalness: 0.05 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: srgb(0x1c2026), roughness: 0.62, metalness: 0.08 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: srgb(0x1c2d3f), roughness: 0.14, metalness: 0.05, side: THREE.DoubleSide });
+        const glassHighlightMat = new THREE.MeshBasicMaterial({ color: srgb(0xa9c9e4), transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide });
+        const headlightMat = new THREE.MeshBasicMaterial({ color: srgb(0xfff4d8) });
+        const TAIL_DIM = srgb(0x8f1d2c);
+        const TAIL_BRIGHT = srgb(0xff3b4c);
+        const taillightMat = new THREE.MeshBasicMaterial({ color: TAIL_DIM.clone() });
+        const wheelMat = new THREE.MeshStandardMaterial({ color: srgb(0x15171b), roughness: 0.9, metalness: 0.0 });
+        const rimMat = new THREE.MeshStandardMaterial({ color: srgb(0xb4bcc4), roughness: 0.34, metalness: 0.28 });
+        const rimAccentMat = new THREE.MeshStandardMaterial({ color: srgb(0x262b31), roughness: 0.5, metalness: 0.15 });
+        const chromeMat = new THREE.MeshStandardMaterial({ color: srgb(0xa9b2ba), roughness: 0.28, metalness: 0.4 });
+        const headGlowMat = new THREE.SpriteMaterial({
+            map: glowTexture,
+            color: srgb(0xfff0cc),
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            fog: false
+        });
 
         // Active vehicle animation arrays
         let wheels = [];
         let frontWheelPivots = [];
         let wheelPivotsAll = [];
         let activeBaseWheelY = 0.36;
+        let vehicleOwnedGeos = [];
 
-        // Helper to create tapered, sculpted fastback body loft sections along Z
+        function ownVehicleGeo(geo) {
+            vehicleOwnedGeos.push(geo);
+            return geo;
+        }
+
+        function disposeVehicleGeos() {
+            vehicleOwnedGeos.forEach(g => g.dispose());
+            vehicleOwnedGeos = [];
+        }
+
+        function addVehiclePart(parent, geo, mat, x, y, z) {
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            parent.add(mesh);
+            return mesh;
+        }
+
+        function addTriPanel(parent, verts, indices, mat) {
+            const geo = ownVehicleGeo(new THREE.BufferGeometry());
+            geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+            geo.setIndex(indices);
+            geo.computeVertexNormals();
+            const mesh = new THREE.Mesh(geo, mat);
+            parent.add(mesh);
+            return mesh;
+        }
+
         function createSculptedBodyGeometry() {
             const stations = [
                 { z: -2.18, wB: 0.78, yB: 0.34, wM: 0.84, yM: 0.54, wR: 0.66, yR: 0.56 },
@@ -654,22 +1526,34 @@
         }
 
         function addWheelSet(configs, radius, width) {
-            const tGeo = new THREE.CylinderGeometry(radius, radius, width, 20);
-            tGeo.rotateZ(Math.PI / 2);
-            const rGeo = new THREE.CylinderGeometry(radius * 0.58, radius * 0.58, width + 0.015, 14);
-            rGeo.rotateZ(Math.PI / 2);
+            const tireGeo = ownVehicleGeo(new THREE.CylinderGeometry(radius, radius, width, 22));
+            tireGeo.rotateZ(Math.PI / 2);
+            const rimGeo = ownVehicleGeo(new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width + 0.02, 18));
+            rimGeo.rotateZ(Math.PI / 2);
+            const hubGeo = ownVehicleGeo(new THREE.CylinderGeometry(radius * 0.16, radius * 0.16, width + 0.05, 10));
+            hubGeo.rotateZ(Math.PI / 2);
+            const spokeGeo = ownVehicleGeo(new THREE.BoxGeometry(width + 0.03, radius * 0.10, radius * 1.12));
 
             configs.forEach(pos => {
                 const pivot = new THREE.Group();
                 pivot.position.set(pos.x, radius, pos.z);
 
                 const wheelAssembly = new THREE.Group();
-                const tire = new THREE.Mesh(tGeo, wheelMat);
+                const tire = new THREE.Mesh(tireGeo, wheelMat);
                 tire.castShadow = true;
                 wheelAssembly.add(tire);
 
-                const rim = new THREE.Mesh(rGeo, rimMat);
+                const rim = new THREE.Mesh(rimGeo, rimMat);
                 wheelAssembly.add(rim);
+
+                for (let i = 0; i < 3; i++) {
+                    const spoke = new THREE.Mesh(spokeGeo, rimAccentMat);
+                    spoke.rotation.x = i * Math.PI / 3;
+                    wheelAssembly.add(spoke);
+                }
+
+                const hub = new THREE.Mesh(hubGeo, rimMat);
+                wheelAssembly.add(hub);
 
                 pivot.add(wheelAssembly);
                 carBodyGroup.add(pivot);
@@ -679,273 +1563,325 @@
             });
         }
 
+        // Soft Ground Contact Shadow Plane directly beneath the vehicle
+        const shadowCanvas = document.createElement('canvas');
+        shadowCanvas.width = 256;
+        shadowCanvas.height = 256;
+        const sCtx = shadowCanvas.getContext('2d');
+        const grad = sCtx.createRadialGradient(128, 128, 14, 128, 128, 116);
+        grad.addColorStop(0, 'rgba(0, 0, 0, 0.52)');
+        grad.addColorStop(0.58, 'rgba(0, 0, 0, 0.24)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+        sCtx.fillStyle = grad;
+        sCtx.fillRect(0, 0, 256, 256);
+        const contactShadowTex = new THREE.CanvasTexture(shadowCanvas);
+        const contactShadowMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.45, 4.85),
+            new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, depthWrite: false })
+        );
+        const contactShadowBase = new THREE.Vector3(1, 1, 1);
+        contactShadowMesh.rotation.x = -Math.PI / 2;
+        contactShadowMesh.position.y = 0.012;
+        contactShadowMesh.renderOrder = 1;
+        carGroup.add(contactShadowMesh);
+
+        // Headlight SpotLight beams (visible at night)
+        const leftBeam = new THREE.SpotLight(srgb(0xfff1cd), 0, 115, Math.PI / 4.6, 0.65, 1.0);
+        const rightBeam = new THREE.SpotLight(srgb(0xfff1cd), 0, 115, Math.PI / 4.6, 0.65, 1.0);
+
+        function addHeadGlow(x, y, z, sx, sy) {
+            const sprite = new THREE.Sprite(headGlowMat);
+            sprite.position.set(x, y, z);
+            sprite.scale.set(sx, sy, 1);
+            sprite.renderOrder = 4;
+            carBodyGroup.add(sprite);
+        }
+
         function buildVehicleMesh(type) {
-            // Clear existing children from carBodyGroup
+            // Clear existing children and free previous geometry
             while (carBodyGroup.children.length > 0) {
                 carBodyGroup.remove(carBodyGroup.children[0]);
             }
+            disposeVehicleGeos();
             wheels = [];
             frontWheelPivots = [];
             wheelPivotsAll = [];
 
+            const partBox = (w, h, d, mat, x, y, z, rx, ry, rz) => {
+                const mesh = addVehiclePart(carBodyGroup, ownVehicleGeo(new THREE.BoxGeometry(w, h, d)), mat, x, y, z);
+                if (rx || ry || rz) mesh.rotation.set(rx || 0, ry || 0, rz || 0);
+                return mesh;
+            };
+
             if (type === 'moto') {
-                // === SPORT MOTORCYCLE + RIDER ===
+                // ===== SPORT MOTORCYCLE + RIDER =====
                 activeBaseWheelY = 0.34;
-                contactShadowMesh.scale.set(0.45, 0.58, 1);
+                contactShadowBase.set(0.5, 0.6, 1);
 
-                // Main Frame & Engine Block
-                const frame = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.38, 1.15), accentMat);
-                frame.position.set(0, 0.56, 0.02);
-                frame.castShadow = true;
-                carBodyGroup.add(frame);
+                // Frame and engine block
+                partBox(0.28, 0.36, 0.95, accentMat, 0, 0.56, 0.02);
+                partBox(0.36, 0.26, 0.42, chromeMat, 0, 0.5, -0.02);
 
-                // Sculpted Fuel Tank
-                const tank = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.56), motoPaintMat);
-                tank.position.set(0, 0.84, -0.18);
-                tank.rotation.x = 0.14;
-                tank.castShadow = true;
-                carBodyGroup.add(tank);
+                // Sculpted fuel tank
+                const tank = addVehiclePart(carBodyGroup, ownVehicleGeo(new THREE.SphereGeometry(0.3, 12, 8)), motoPaintMat, 0, 0.85, -0.16);
+                tank.scale.set(0.82, 0.68, 1.38);
 
-                // Front Aerodynamic Fairing & Windscreen
-                const fairing = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 0.52), motoPaintMat);
-                fairing.position.set(0, 0.82, -0.68);
-                fairing.rotation.x = -0.35;
-                fairing.castShadow = true;
-                carBodyGroup.add(fairing);
-
-                const screen = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.06), glassMat);
-                screen.position.set(0, 1.05, -0.62);
-                screen.rotation.x = -0.58;
-                carBodyGroup.add(screen);
-
-                // Front Forks & Handlebars
-                [-0.11, 0.11].forEach(fx => {
-                    const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 8), rimMat);
-                    fork.position.set(fx, 0.62, -0.72);
-                    fork.rotation.x = -0.32;
-                    carBodyGroup.add(fork);
+                // Front fairing, side panels and windscreen
+                partBox(0.34, 0.34, 0.5, motoPaintMat, 0, 0.82, -0.66, -0.30, 0, 0);
+                [-1, 1].forEach(side => {
+                    partBox(0.05, 0.22, 0.42, motoPaintMat, side * 0.17, 0.74, -0.48, -0.25, 0, 0);
                 });
-                const handlebar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.66, 8), accentMat);
+                partBox(0.28, 0.22, 0.05, glassMat, 0, 1.04, -0.60, -0.58, 0, 0);
+
+                // Front forks and handlebar
+                [-0.11, 0.11].forEach(fx => {
+                    const fork = addVehiclePart(carBodyGroup, ownVehicleGeo(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 8)), rimMat, fx, 0.62, -0.72);
+                    fork.rotation.x = -0.32;
+                });
+                const handlebar = addVehiclePart(carBodyGroup, ownVehicleGeo(new THREE.CylinderGeometry(0.02, 0.02, 0.68, 8)), accentMat, 0, 0.97, -0.52);
                 handlebar.rotation.z = Math.PI / 2;
-                handlebar.position.set(0, 0.96, -0.54);
-                carBodyGroup.add(handlebar);
 
-                // Tail Section & Exhaust
-                const tail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.64), motoPaintMat);
-                tail.position.set(0, 0.84, 0.65);
-                tail.rotation.x = 0.22;
-                carBodyGroup.add(tail);
-
-                const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.55, 10), rimMat);
+                // Tail section, rear fender and exhaust
+                partBox(0.25, 0.16, 0.62, motoPaintMat, 0, 0.85, 0.66, 0.20, 0, 0);
+                partBox(0.17, 0.045, 0.5, accentMat, 0, 0.69, 0.85, 0.06, 0, 0);
+                const exhaust = addVehiclePart(carBodyGroup, ownVehicleGeo(new THREE.CylinderGeometry(0.05, 0.06, 0.58, 10)), chromeMat, 0.18, 0.49, 0.64);
                 exhaust.rotation.x = Math.PI / 2 - 0.25;
-                exhaust.position.set(0.18, 0.48, 0.68);
-                carBodyGroup.add(exhaust);
 
-                // Stylized Minimalist Rider Silhouette
-                const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.48, 0.24), accentMat);
-                torso.position.set(0, 1.14, 0.14);
-                torso.rotation.x = 0.45;
-                torso.castShadow = true;
-                carBodyGroup.add(torso);
+                // Lights and rear plate
+                partBox(0.18, 0.08, 0.05, headlightMat, 0, 0.84, -0.93);
+                partBox(0.17, 0.065, 0.05, taillightMat, 0, 0.90, 0.97);
+                const motoPlate = new THREE.Mesh(ownVehicleGeo(new THREE.PlaneGeometry(0.28, 0.105)), plateMat);
+                motoPlate.position.set(0, 0.74, 1.06);
+                motoPlate.rotation.x = 0.1;
+                carBodyGroup.add(motoPlate);
 
-                const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 14), chassisMat);
-                helmet.position.set(0, 1.44, -0.06);
+                // Rider: torso, helmet, visor, arms and legs
+                partBox(0.34, 0.48, 0.24, accentMat, 0, 1.15, 0.14, 0.45, 0, 0);
+                partBox(0.345, 0.06, 0.245, motoPaintMat, 0, 1.18, 0.09, 0.45, 0, 0);
+                const helmet = addVehiclePart(carBodyGroup, ownVehicleGeo(new THREE.SphereGeometry(0.155, 14, 14)), chassisMat, 0, 1.46, -0.06);
                 helmet.castShadow = true;
-                carBodyGroup.add(helmet);
+                partBox(0.21, 0.065, 0.045, glassMat, 0, 1.48, -0.195, -0.1, 0, 0);
 
-                // Headlight & Taillight
-                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.06), headlightMat);
-                hl.position.set(0, 0.84, -0.94);
-                carBodyGroup.add(hl);
+                const cylBetween = (ax, ay, az, bx, by, bz, radius, mat) => {
+                    const a = new THREE.Vector3(ax, ay, az);
+                    const b = new THREE.Vector3(bx, by, bz);
+                    const dir = new THREE.Vector3().subVectors(b, a);
+                    const len = dir.length();
+                    const mesh = new THREE.Mesh(
+                        ownVehicleGeo(new THREE.CylinderGeometry(radius, radius * 0.9, len, 8)),
+                        mat
+                    );
+                    mesh.position.copy(a).add(b).multiplyScalar(0.5);
+                    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+                    mesh.castShadow = true;
+                    carBodyGroup.add(mesh);
+                    return mesh;
+                };
 
-                const tl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.06), taillightMat);
-                tl.position.set(0, 0.89, 0.96);
-                carBodyGroup.add(tl);
+                [-1, 1].forEach(side => {
+                    cylBetween(side * 0.15, 1.30, 0.0, side * 0.29, 1.01, -0.52, 0.046, accentMat);
+                    cylBetween(side * 0.14, 0.88, 0.19, side * 0.24, 0.46, 0.10, 0.068, accentMat);
+                    partBox(0.11, 0.11, 0.28, accentMat, side * 0.24, 0.39, 0.03);
+                });
 
                 addWheelSet([
                     { x: 0, z: -0.86, front: true },
                     { x: 0, z:  0.84, front: false }
-                ], 0.34, 0.16);
+                ], 0.34, 0.17);
+
+                leftBeam.position.set(-0.12, 0.88, -1.0);
+                leftBeam.target.position.set(-0.65, 0.1, -24);
+                rightBeam.position.set(0.12, 0.88, -1.0);
+                rightBeam.target.position.set(0.65, 0.1, -24);
+                addHeadGlow(0, 0.84, -1.02, 0.72, 0.72);
 
             } else if (type === 'bus') {
-                // === SCENIC TOURING COACH BUS ===
+                // ===== SCENIC TOURING COACH BUS =====
                 activeBaseWheelY = 0.48;
-                contactShadowMesh.scale.set(1.22, 1.95, 1);
+                contactShadowBase.set(1.22, 1.95, 1);
 
-                // Lower Luggage Bay Chassis
-                const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.95, 8.8), accentMat);
-                lowerBody.position.set(0, 0.88, 0);
-                lowerBody.castShadow = true;
-                lowerBody.receiveShadow = true;
-                carBodyGroup.add(lowerBody);
+                // Lower luggage bay chassis and upper cabin
+                partBox(2.38, 0.95, 8.8, accentMat, 0, 0.88, 0);
+                partBox(2.42, 1.55, 8.85, busPaintMat, 0, 2.12, 0);
+                partBox(2.3, 0.10, 8.55, busPaintMat, 0, 2.9, 0);
 
-                // Upper Cabin Body
-                const upperBody = new THREE.Mesh(new THREE.BoxGeometry(2.42, 1.55, 8.85), busPaintMat);
-                upperBody.position.set(0, 2.12, 0);
-                upperBody.castShadow = true;
-                upperBody.receiveShadow = true;
-                carBodyGroup.add(upperBody);
+                // Accent livery stripe
+                partBox(2.44, 0.22, 8.87, busStripeMat, 0, 1.42, 0);
 
-                // Accent Livery Stripe
-                const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.22, 8.87), busStripeMat);
-                stripe.position.set(0, 1.42, 0);
-                carBodyGroup.add(stripe);
-
-                // Panoramic Tinted Side Windows
+                // Panoramic tinted side windows
                 [-1.22, 1.22].forEach(sideX => {
-                    const sideWin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.88, 7.8), glassMat);
-                    sideWin.position.set(sideX, 2.22, 0.1);
-                    carBodyGroup.add(sideWin);
+                    partBox(0.03, 0.88, 7.8, glassMat, sideX, 2.22, 0.1);
                 });
 
-                // Front Panoramic Windshield & Rear Window
-                const frontWin = new THREE.Mesh(new THREE.BoxGeometry(2.26, 1.15, 0.04), glassMat);
-                frontWin.position.set(0, 2.15, -4.43);
-                carBodyGroup.add(frontWin);
+                // Front panoramic windshield and rear window
+                partBox(2.26, 1.15, 0.04, glassMat, 0, 2.15, -4.43);
+                partBox(2.14, 0.82, 0.04, glassMat, 0, 2.24, 4.43);
 
-                const rearWin = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.82, 0.04), glassMat);
-                rearWin.position.set(0, 2.24, 4.43);
-                carBodyGroup.add(rearWin);
+                // Front destination board
+                const destBoard = new THREE.Mesh(ownVehicleGeo(new THREE.PlaneGeometry(1.5, 0.24)), busSignMat);
+                destBoard.position.set(0, 2.80, -4.435);
+                destBoard.rotation.y = Math.PI;
+                carBodyGroup.add(destBoard);
 
-                // Roof AC Pods
+                // Rear brand sign, window divider and glass reflection
+                const rearSign = new THREE.Mesh(ownVehicleGeo(new THREE.PlaneGeometry(1.62, 0.27)), busSignMat);
+                rearSign.position.set(0, 1.69, 4.445);
+                carBodyGroup.add(rearSign);
+                partBox(0.055, 0.84, 0.05, busPaintMat, 0, 2.24, 4.445);
+                const busGlassGlow = new THREE.Mesh(ownVehicleGeo(new THREE.PlaneGeometry(1.82, 0.11)), glassHighlightMat);
+                busGlassGlow.position.set(0, 2.52, 4.456);
+                carBodyGroup.add(busGlassGlow);
+
+                // Roof AC pods with vent slats
                 [-1.8, 1.8].forEach(rz => {
-                    const ac = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.18, 1.4), chassisMat);
-                    ac.position.set(0, 2.96, rz);
-                    carBodyGroup.add(ac);
+                    partBox(1.3, 0.18, 1.4, chassisMat, 0, 2.98, rz);
+                    partBox(0.86, 0.025, 0.12, accentMat, 0, 3.075, rz - 0.28);
+                    partBox(0.86, 0.025, 0.12, accentMat, 0, 3.075, rz + 0.28);
                 });
 
-                // Headlights & Taillights
-                [-0.88, 0.88].forEach(lx => {
-                    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.06), headlightMat);
-                    hl.position.set(lx, 0.78, -4.42);
-                    carBodyGroup.add(hl);
+                // Rear bumper, taillights and plate
+                partBox(2.42, 0.22, 0.24, accentMat, 0, 0.46, 4.4);
+                [-0.95, 0.95].forEach(lx => {
+                    partBox(0.28, 0.46, 0.06, accentMat, lx, 1.0, 4.43);
+                    partBox(0.18, 0.34, 0.045, taillightMat, lx, 1.0, 4.46);
+                });
+                const busPlate = new THREE.Mesh(ownVehicleGeo(new THREE.PlaneGeometry(0.48, 0.15)), plateMat);
+                busPlate.position.set(0, 0.74, 4.44);
+                carBodyGroup.add(busPlate);
 
-                    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.06), taillightMat);
-                    tl.position.set(lx, 0.92, 4.42);
-                    carBodyGroup.add(tl);
+                // Headlights
+                [-0.88, 0.88].forEach(lx => {
+                    partBox(0.46, 0.18, 0.05, accentMat, lx, 0.78, -4.43);
+                    partBox(0.38, 0.10, 0.04, headlightMat, lx, 0.78, -4.46);
                 });
 
                 addWheelSet([
-                    { x: -1.08, z: -2.85, front: true },
-                    { x:  1.08, z: -2.85, front: true },
-                    { x: -1.08, z:  2.45, front: false },
-                    { x:  1.08, z:  2.45, front: false },
-                    { x: -1.08, z:  3.55, front: false },
-                    { x:  1.08, z:  3.55, front: false }
-                ], 0.48, 0.32);
+                    { x: -1.22, z: -2.85, front: true },
+                    { x:  1.22, z: -2.85, front: true },
+                    { x: -1.22, z:  2.35, front: false },
+                    { x:  1.22, z:  2.35, front: false },
+                    { x: -1.22, z:  3.45, front: false },
+                    { x:  1.22, z:  3.45, front: false }
+                ], 0.48, 0.36);
+
+                leftBeam.position.set(-0.88, 0.82, -4.48);
+                leftBeam.target.position.set(-1.6, 0.1, -28);
+                rightBeam.position.set(0.88, 0.82, -4.48);
+                rightBeam.target.position.set(1.6, 0.1, -28);
+                addHeadGlow(-0.88, 0.78, -4.55, 1.35, 0.85);
+                addHeadGlow(0.88, 0.78, -4.55, 1.35, 0.85);
 
             } else {
-                // === DEFAULT SLOWROADS FASTBACK COUPE ===
+                // ===== SLOWROADS FASTBACK COUPE =====
                 activeBaseWheelY = 0.36;
-                contactShadowMesh.scale.set(1, 1, 1);
+                contactShadowBase.set(1, 1, 1);
 
-                const sculptedBodyMesh = new THREE.Mesh(createSculptedBodyGeometry(), chassisMat);
+                const sculptedBodyMesh = new THREE.Mesh(ownVehicleGeo(createSculptedBodyGeometry()), chassisMat);
                 sculptedBodyMesh.castShadow = true;
                 sculptedBodyMesh.receiveShadow = true;
                 carBodyGroup.add(sculptedBodyMesh);
 
-                const rearGlassGeo = new THREE.BufferGeometry();
-                rearGlassGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+                // Rear, front and side glass
+                addTriPanel(carBodyGroup, [
                     -0.56, 1.115, 0.72,
                      0.56, 1.115, 0.72,
                      0.67, 0.855, 1.66,
                     -0.67, 0.855, 1.66
-                ], 3));
-                rearGlassGeo.setIndex([0, 2, 1, 0, 3, 2]);
-                rearGlassGeo.computeVertexNormals();
-                carBodyGroup.add(new THREE.Mesh(rearGlassGeo, glassMat));
+                ], [0, 2, 1, 0, 3, 2], glassMat);
 
-                const frontGlassGeo = new THREE.BufferGeometry();
-                frontGlassGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+                // Soft sky reflection band on the rear glass
+                addTriPanel(carBodyGroup, [
+                    -0.575, 1.094, 0.833,
+                     0.575, 1.094, 0.833,
+                     0.592, 1.052, 0.983,
+                    -0.592, 1.052, 0.983
+                ], [0, 1, 2, 0, 2, 3], glassHighlightMat);
+
+                addTriPanel(carBodyGroup, [
                     -0.68, 0.755, -0.92,
                      0.68, 0.755, -0.92,
                      0.58, 1.125, -0.28,
                     -0.58, 1.125, -0.28
-                ], 3));
-                frontGlassGeo.setIndex([0, 1, 2, 0, 2, 3]);
-                frontGlassGeo.computeVertexNormals();
-                carBodyGroup.add(new THREE.Mesh(frontGlassGeo, glassMat));
+                ], [0, 1, 2, 0, 2, 3], glassMat);
 
                 [-1, 1].forEach(side => {
-                    const sideGlassGeo = new THREE.BufferGeometry();
-                    sideGlassGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+                    addTriPanel(carBodyGroup, [
                         side * 0.77, 0.77, -0.82,
                         side * 0.77, 0.81,  1.25,
                         side * 0.65, 1.11,  0.62,
                         side * 0.67, 1.11, -0.24
-                    ], 3));
-                    sideGlassGeo.setIndex(side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]);
-                    sideGlassGeo.computeVertexNormals();
-                    carBodyGroup.add(new THREE.Mesh(sideGlassGeo, glassMat));
+                    ], side > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2], glassMat);
                 });
 
-                const rearValance = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.24, 0.14), accentMat);
-                rearValance.position.set(0, 0.43, 2.11);
-                carBodyGroup.add(rearValance);
+                // Rocker panels and front splitter
+                [-0.965, 0.965].forEach(rx => {
+                    partBox(0.06, 0.13, 2.5, accentMat, rx, 0.33, 0.05);
+                });
+                partBox(1.6, 0.06, 0.28, accentMat, 0, 0.31, -2.06);
 
-                const frontIntake = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.15, 0.14), accentMat);
-                frontIntake.position.set(0, 0.41, -2.14);
-                carBodyGroup.add(frontIntake);
+                // Rear lip spoiler
+                partBox(1.52, 0.045, 0.2, chassisMat, 0, 0.885, 2.0, -0.06, 0, 0);
 
-                [-0.63, 0.63].forEach(xOffset => {
-                    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.085, 0.06), taillightMat);
-                    tl.position.set(xOffset, 0.71, 2.145);
-                    tl.rotation.y = xOffset < 0 ? -0.06 : 0.06;
-                    carBodyGroup.add(tl);
+                // Rear light bar and bumper valance
+                partBox(1.6, 0.13, 0.06, accentMat, 0, 0.70, 2.13);
+                partBox(1.44, 0.052, 0.035, taillightMat, 0, 0.70, 2.165);
+                [-0.73, 0.73].forEach(tx => {
+                    partBox(0.06, 0.10, 0.035, taillightMat, tx, 0.70, 2.165);
+                });
+                partBox(1.68, 0.24, 0.12, accentMat, 0, 0.43, 2.12);
+                [-0.38, 0, 0.38].forEach(fx => {
+                    partBox(0.05, 0.17, 0.14, accentMat, fx, 0.38, 2.17);
+                });
 
-                    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.075, 0.06), headlightMat);
-                    hl.position.set(xOffset * 0.92, 0.53, -2.17);
-                    hl.rotation.y = xOffset < 0 ? 0.12 : -0.12;
-                    carBodyGroup.add(hl);
+                // Dual exhaust tips
+                [-0.5, 0.5].forEach(ex => {
+                    const tip = addVehiclePart(carBodyGroup, ownVehicleGeo(new THREE.CylinderGeometry(0.055, 0.06, 0.2, 12)), chromeMat, ex, 0.36, 2.18);
+                    tip.rotation.x = Math.PI / 2;
+                });
+
+                // Rear license plate
+                partBox(0.5, 0.17, 0.02, accentMat, 0, 0.57, 2.165);
+                const coupePlate = new THREE.Mesh(ownVehicleGeo(new THREE.PlaneGeometry(0.44, 0.13)), plateMat);
+                coupePlate.position.set(0, 0.57, 2.18);
+                carBodyGroup.add(coupePlate);
+
+                // Headlight housings and LED strips
+                [-0.55, 0.55].forEach(hx => {
+                    partBox(0.56, 0.11, 0.06, accentMat, hx, 0.56, -2.14);
+                    partBox(0.46, 0.045, 0.035, headlightMat, hx, 0.56, -2.175);
+                });
+                partBox(1.42, 0.15, 0.14, accentMat, 0, 0.41, -2.14);
+
+                // Side mirrors
+                [-1.03, 1.03].forEach(mx => {
+                    partBox(0.2, 0.085, 0.14, chassisMat, mx, 0.88, -0.5);
+                    partBox(0.09, 0.03, 0.06, accentMat, mx - Math.sign(mx) * 0.08, 0.86, -0.5);
                 });
 
                 addWheelSet([
-                    { x: -0.84, z: -1.32, front: true },
-                    { x:  0.84, z: -1.32, front: true },
-                    { x: -0.84, z:  1.32, front: false },
-                    { x:  0.84, z:  1.32, front: false }
-                ], 0.36, 0.26);
+                    { x: -0.92, z: -1.32, front: true },
+                    { x:  0.92, z: -1.32, front: true },
+                    { x: -0.92, z:  1.32, front: false },
+                    { x:  0.92, z:  1.32, front: false }
+                ], 0.36, 0.30);
+
+                leftBeam.position.set(-0.55, 0.64, -2.1);
+                leftBeam.target.position.set(-0.95, 0.1, -26);
+                rightBeam.position.set(0.55, 0.64, -2.1);
+                rightBeam.target.position.set(0.95, 0.1, -26);
+                addHeadGlow(-0.55, 0.56, -2.20, 0.86, 0.62);
+                addHeadGlow(0.55, 0.56, -2.20, 0.86, 0.62);
             }
 
-            // Re-attach Headlight SpotLight beams
+            // Re-attach headlight SpotLight beams
             carBodyGroup.add(leftBeam);
             carBodyGroup.add(leftBeam.target);
             carBodyGroup.add(rightBeam);
             carBodyGroup.add(rightBeam.target);
         }
 
-        // Soft Ground Contact Shadow Plane directly beneath the vehicle
-        const shadowCanvas = document.createElement('canvas');
-        shadowCanvas.width = 128;
-        shadowCanvas.height = 128;
-        const sCtx = shadowCanvas.getContext('2d');
-        const grad = sCtx.createRadialGradient(64, 64, 14, 64, 64, 60);
-        grad.addColorStop(0, 'rgba(0, 0, 0, 0.55)');
-        grad.addColorStop(0.65, 'rgba(0, 0, 0, 0.25)');
-        grad.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
-        sCtx.fillStyle = grad;
-        sCtx.fillRect(0, 0, 128, 128);
-        const contactShadowTex = new THREE.CanvasTexture(shadowCanvas);
-        const contactShadowMesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(2.45, 4.85),
-            new THREE.MeshBasicMaterial({ map: contactShadowTex, transparent: true, depthWrite: false })
-        );
-        contactShadowMesh.rotation.x = -Math.PI / 2;
-        contactShadowMesh.position.y = 0.03;
-        carGroup.add(contactShadowMesh);
-
-        // Headlight SpotLight beams (visible at night)
-        const leftBeam = new THREE.SpotLight(0xfffbeb, 0, 85, Math.PI / 5, 0.45, 1.2);
-        leftBeam.position.set(-0.62, 0.68, -2.0);
-        leftBeam.target.position.set(-0.62, 0.2, -25);
-
-        const rightBeam = new THREE.SpotLight(0xfffbeb, 0, 85, Math.PI / 5, 0.45, 1.2);
-        rightBeam.position.set(0.62, 0.68, -2.0);
-        rightBeam.target.position.set(0.62, 0.2, -25);
-
         // Build default vehicle
         buildVehicleMesh('car');
-
         scene.add(carGroup);
 
         // Landing Dust / Air Spark Particle System
@@ -954,10 +1890,12 @@
         const particlePositions = new Float32Array(PARTICLE_COUNT * 3);
         particleGeo.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
         const particleMat = new THREE.PointsMaterial({
-            color: 0xfde68a,
-            size: 0.55,
+            map: glowTexture,
+            color: srgb(0xfde6a8),
+            size: 0.6,
             transparent: true,
-            opacity: 0.0
+            opacity: 0.0,
+            depthWrite: false
         });
         const landingParticles = new THREE.Points(particleGeo, particleMat);
         scene.add(landingParticles);
@@ -985,377 +1923,475 @@
         }
 
         // ==========================================
-        // 5. SHARED MATERIALS & REUSABLE GEOMETRIES
-        // ==========================================
-        // Procedural organic grass/soil detail texture so hillsides look lush & natural like SlowRoads
-        function createGrassDetailTexture() {
-            const c = document.createElement('canvas');
-            c.width = 256;
-            c.height = 256;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, 256, 256);
-
-            for (let i = 0; i < 3600; i++) {
-                const x = Math.random() * 256;
-                const y = Math.random() * 256;
-                const shade = 225 + Math.floor(Math.random() * 30);
-                ctx.fillStyle = `rgb(${shade - 10}, ${shade}, ${shade - 14})`;
-                ctx.fillRect(x, y, 2, 3);
-            }
-            const tex = new THREE.CanvasTexture(c);
-            tex.wrapS = THREE.RepeatWrapping;
-            tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.set(36, 6);
-            return tex;
-        }
-
-        // Procedural asphalt grain texture
-        function createAsphaltTexture() {
-            const c = document.createElement('canvas');
-            c.width = 256;
-            c.height = 256;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, 256, 256);
-
-            for (let i = 0; i < 4500; i++) {
-                const x = Math.random() * 256;
-                const y = Math.random() * 256;
-                const v = 232 + Math.floor(Math.random() * 24);
-                ctx.fillStyle = `rgb(${v},${v},${v})`;
-                ctx.fillRect(x, y, 1.5, 1.5);
-            }
-            const tex = new THREE.CanvasTexture(c);
-            tex.wrapS = THREE.RepeatWrapping;
-            tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.set(4, 12);
-            return tex;
-        }
-
-        // Smooth-shaded vertex-colored terrain material (key to SlowRoads' silky rolling hills)
-        const terrainMat = new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            map: createGrassDetailTexture(),
-            vertexColors: true,
-            roughness: 0.94,
-            metalness: 0.0,
-            flatShading: false
-        });
-        const roadMat = new THREE.MeshStandardMaterial({
-            color: TIME_PRESETS.midday.road,
-            map: createAsphaltTexture(),
-            roughness: 0.85
-        });
-        const vergeMat = new THREE.MeshStandardMaterial({
-            color: SEASON_PRESETS.summer.verge,
-            roughness: 0.95
-        });
-        const lineMat = new THREE.MeshBasicMaterial({ color: 0xf4f6f8 });
-        const guardrailMat = new THREE.MeshStandardMaterial({
-            color: 0xb8c0c8,
-            roughness: 0.35,
-            metalness: 0.72
-        });
-        const guardrailPostMat = new THREE.MeshStandardMaterial({
-            color: 0x3f4650,
-            roughness: 0.7,
-            metalness: 0.5
-        });
-        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.9 });
-        const foliageMat = new THREE.MeshStandardMaterial({ color: SEASON_PRESETS.summer.foliageBottom, roughness: 0.88 });
-        const foliageLightMat = new THREE.MeshStandardMaterial({ color: SEASON_PRESETS.summer.foliageTop, roughness: 0.88 });
-        const shrubMat = new THREE.MeshStandardMaterial({ color: SEASON_PRESETS.summer.shrub, roughness: 0.9 });
-
-        const trunkGeo = new THREE.CylinderGeometry(0.18, 0.32, 2.2, 6);
-        const foliageBottomGeo = new THREE.ConeGeometry(2.1, 3.4, 8);
-        const foliageTopGeo = new THREE.ConeGeometry(1.5, 2.9, 8);
-        const shrubGeo = new THREE.DodecahedronGeometry(0.95, 1);
-        const railPostGeo = new THREE.BoxGeometry(0.12, 0.78, 0.14);
-
-        // Helper to compute smooth terrain vertex RGB using active Season
-        const _tmpColor = new THREE.Color();
-        const _baseGrass = new THREE.Color();
-        const _highGrass = new THREE.Color();
-        const _earthBank = new THREE.Color();
-        const _gravelVerge = new THREE.Color();
-
-        function getTerrainVertexColor(worldX, worldY, worldZ, seasonPreset) {
-            const roadX = getRoadX(worldZ);
-            const roadY = getRoadY(worldZ);
-            const distFromRoad = Math.abs(worldX - roadX);
-            const relHeight = worldY - roadY;
-
-            _baseGrass.setHex(seasonPreset.terrain);
-            _highGrass.setHex(seasonPreset.terrainHigh);
-            _earthBank.setHex(seasonPreset.earthBank);
-            _gravelVerge.setHex(seasonPreset.verge);
-
-            const slopeSample = Math.abs(getTerrainHeight(worldX + 2.0, worldZ) - worldY) / 2.0;
-            const patch = (Math.sin(worldX * 0.045 + worldZ * 0.025) * 0.5 + 0.5);
-
-            if (distFromRoad < CONFIG.ROAD_WIDTH * 0.5 + 1.4) {
-                _tmpColor.copy(_gravelVerge);
-            } else if (distFromRoad < CONFIG.ROAD_WIDTH * 0.5 + 3.2) {
-                const t = (distFromRoad - (CONFIG.ROAD_WIDTH * 0.5 + 1.4)) / 1.8;
-                _tmpColor.copy(_gravelVerge).lerp(_baseGrass, t);
-            } else if (slopeSample > 0.42 && relHeight > 1.2 && relHeight < 14.0) {
-                const earthBlend = Math.min(0.75, (slopeSample - 0.42) * 1.4);
-                _tmpColor.copy(_baseGrass).lerp(_earthBank, earthBlend);
-            } else {
-                const elevBlend = THREE.MathUtils.clamp((relHeight + 8) / 26, 0, 1);
-                _tmpColor.copy(_baseGrass).lerp(_highGrass, elevBlend * 0.65 + patch * 0.35);
-            }
-            return _tmpColor;
-        }
-
-        // ==========================================
         // 6. PROCEDURAL CHUNK GENERATOR & STREAMING
         // ==========================================
         const activeChunks = new Map();
+
+        function addInstancedMesh(parent, geo, mat, matrices, castShadow) {
+            if (!matrices.length) return null;
+            const mesh = new THREE.InstancedMesh(geo, mat, matrices.length);
+            for (let i = 0; i < matrices.length; i++) {
+                mesh.setMatrixAt(i, matrices[i]);
+            }
+            mesh.instanceMatrix.needsUpdate = true;
+            mesh.castShadow = castShadow !== false;
+            mesh.receiveShadow = false;
+            mesh.frustumCulled = false;
+            parent.add(mesh);
+            return mesh;
+        }
 
         function createChunk(index) {
             const chunkGroup = new THREE.Group();
             const zStart = -index * CONFIG.CHUNK_LENGTH;
             const zEnd = zStart - CONFIG.CHUNK_LENGTH;
+            const segZ = CONFIG.CHUNK_SEGMENTS;
             const seasonPreset = SEASON_PRESETS[state.season] || SEASON_PRESETS.summer;
+            const disposables = [];
+            chunkGroup.userData.disposables = disposables;
+            const ownChunkGeo = geo => {
+                disposables.push(geo);
+                return geo;
+            };
 
-            // 1. Smooth-Shaded Vertex-Colored Rolling Hills Terrain Mesh
-            const segZ = 8;
-            const segX = 64;
-            const terrainGeo = new THREE.PlaneGeometry(CONFIG.TERRAIN_WIDTH, CONFIG.CHUNK_LENGTH, segX, segZ);
-            terrainGeo.rotateX(-Math.PI / 2);
+            const halfW = CONFIG.ROAD_WIDTH * 0.5;
+            const corridorEdge = halfW + 1.15;
+            const edgeLineOffset = halfW - 0.36;
+            const edgeLineHalfThick = 0.085;
+            const railOffset = halfW + 0.58;
 
-            const posAttr = terrainGeo.attributes.position;
-            const colors = new Float32Array(posAttr.count * 3);
-            const centerZ = (zStart + zEnd) * 0.5;
-            const centerRoadX = getRoadX(centerZ);
+            // ---------- 1. Smooth vertex-colored terrain with lateral samples aligned to the road ----------
+            {
+                const cols = TERRAIN_OFFSETS.length;
+                const rows = segZ + 1;
+                const positions = new Float32Array(rows * cols * 3);
+                const colors = new Float32Array(rows * cols * 3);
+                const uvs = new Float32Array(rows * cols * 2);
+                const indices = [];
 
-            for (let i = 0; i < posAttr.count; i++) {
-                const localX = posAttr.getX(i);
-                const localZ = posAttr.getZ(i);
-                const worldZ = centerZ + localZ;
-                const worldX = centerRoadX + localX;
-                const worldY = getTerrainHeight(worldX, worldZ);
+                for (let s = 0; s < rows; s++) {
+                    const t = s / segZ;
+                    const rowZ = THREE.MathUtils.lerp(zStart, zEnd, t);
+                    const rowRoadX = getRoadX(rowZ);
+                    for (let j = 0; j < cols; j++) {
+                        const offset = TERRAIN_OFFSETS[j];
+                        const worldX = rowRoadX + offset;
+                        const worldY = getTerrainHeight(worldX, rowZ);
+                        const vIdx = s * cols + j;
 
-                posAttr.setX(i, worldX);
-                posAttr.setZ(i, worldZ);
-                posAttr.setY(i, worldY);
+                        positions[vIdx * 3] = worldX;
+                        positions[vIdx * 3 + 1] = worldY;
+                        positions[vIdx * 3 + 2] = rowZ;
 
-                const c = getTerrainVertexColor(worldX, worldY, worldZ, seasonPreset);
-                colors[i * 3] = c.r;
-                colors[i * 3 + 1] = c.g;
-                colors[i * 3 + 2] = c.b;
+                        const c = getTerrainVertexColor(worldX, worldY, rowZ, seasonPreset);
+                        colors[vIdx * 3] = c.r;
+                        colors[vIdx * 3 + 1] = c.g;
+                        colors[vIdx * 3 + 2] = c.b;
+
+                        uvs[vIdx * 2] = (offset + CONFIG.TERRAIN_HALF_WIDTH) / (CONFIG.TERRAIN_HALF_WIDTH * 2);
+                        uvs[vIdx * 2 + 1] = t;
+                    }
+                }
+
+                for (let s = 0; s < segZ; s++) {
+                    for (let j = 0; j < cols - 1; j++) {
+                        const a = s * cols + j;
+                        const b = a + 1;
+                        const c = a + cols;
+                        const d = c + 1;
+                        indices.push(a, b, c, b, d, c);
+                    }
+                }
+
+                const terrainGeo = ownChunkGeo(new THREE.BufferGeometry());
+                terrainGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+                terrainGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+                terrainGeo.setIndex(indices);
+                terrainGeo.computeVertexNormals();
+                terrainGeo.computeBoundingSphere();
+
+                const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
+                terrainMesh.receiveShadow = true;
+                terrainMesh.frustumCulled = false;
+                terrainMesh.userData.isTerrainMesh = true;
+                chunkGroup.add(terrainMesh);
             }
-            terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-            terrainGeo.computeVertexNormals();
-            terrainGeo.computeBoundingSphere();
-            terrainGeo.computeBoundingBox();
-            const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
-            terrainMesh.receiveShadow = true;
-            terrainMesh.frustumCulled = false;
-            terrainMesh.userData.isTerrainMesh = true;
-            chunkGroup.add(terrainMesh);
 
-            // 2. Smooth Asphalt Road Ribbon, Gravel Verge, White Edge Lines & Continuous Steel Guardrails
+            // ---------- 2. Road ribbon, gravel verge, edge lines, guardrails and dashes ----------
             const roadPositions = [];
+            const roadUvs = [];
             const roadIndices = [];
             const vergePositions = [];
+            const vergeUvs = [];
             const vergeIndices = [];
             const leftEdgePositions = [];
             const rightEdgePositions = [];
             const edgeIndices = [];
 
-            // Continuous W-beam steel guardrail ribbon along valley drop-off side
-            const railPositions = [];
-            const railIndices = [];
-            const midZ = (zStart + zEnd) * 0.5;
-            const valleyTiltMid = Math.sin((-midZ) * 0.0032);
-            // Place guardrail on the side that drops down into the valley (just like SlowRoads)
-            const hasLeftRail = valleyTiltMid > -0.15;
-            const hasRightRail = valleyTiltMid < 0.15;
-
-            const halfW = CONFIG.ROAD_WIDTH * 0.5;
-            const vergeOuterW = halfW + 1.15;
-            const edgeLineOffset = halfW - 0.36;
-            const edgeLineHalfThick = 0.085;
-            const railOffset = halfW + 0.55;
-
             for (let s = 0; s <= segZ; s++) {
                 const t = s / segZ;
                 const z = THREE.MathUtils.lerp(zStart, zEnd, t);
                 const rx = getRoadX(z);
-                const ry = getRoadY(z) + 0.035;
-                const angle = getRoadAngle(z);
-                const cosA = Math.cos(angle);
-                const sinA = Math.sin(angle);
+                const ry = getRoadY(z);
+                // Main asphalt surface (lateral extent is measured across X so the
+                // ribbon matches the terrain corridor and physics surface exactly)
+                roadPositions.push(rx - halfW, ry + 0.055, z);
+                roadPositions.push(rx + halfW, ry + 0.055, z);
+                roadUvs.push(0, t, 1, t);
 
-                // Main asphalt surface
-                roadPositions.push(rx - cosA * halfW, ry, z + sinA * halfW);
-                roadPositions.push(rx + cosA * halfW, ry, z - sinA * halfW);
-
-                // Natural dirt/gravel road verge
-                vergePositions.push(rx - cosA * vergeOuterW, ry - 0.025, z + sinA * vergeOuterW);
-                vergePositions.push(rx + cosA * vergeOuterW, ry - 0.025, z - sinA * vergeOuterW);
+                // Natural gravel road verge
+                vergePositions.push(rx - corridorEdge, ry + 0.03, z);
+                vergePositions.push(rx + corridorEdge, ry + 0.03, z);
+                vergeUvs.push(0, t, 1, t);
 
                 // Crisp white continuous edge lines
                 const lIn = edgeLineOffset - edgeLineHalfThick;
                 const lOut = edgeLineOffset + edgeLineHalfThick;
-                leftEdgePositions.push(rx - cosA * lOut, ry + 0.012, z + sinA * lOut);
-                leftEdgePositions.push(rx - cosA * lIn,  ry + 0.012, z + sinA * lIn);
+                leftEdgePositions.push(rx - lOut, ry + 0.068, z);
+                leftEdgePositions.push(rx - lIn, ry + 0.068, z);
 
-                rightEdgePositions.push(rx + cosA * lIn,  ry + 0.012, z - sinA * lIn);
-                rightEdgePositions.push(rx + cosA * lOut, ry + 0.012, z - sinA * lOut);
+                rightEdgePositions.push(rx + lIn, ry + 0.068, z);
+                rightEdgePositions.push(rx + lOut, ry + 0.068, z);
 
                 if (s < segZ) {
-                    const row = s * 2;
-                    roadIndices.push(row, row + 2, row + 1, row + 1, row + 2, row + 3);
-                    vergeIndices.push(row, row + 2, row + 1, row + 1, row + 2, row + 3);
-                    edgeIndices.push(row, row + 2, row + 1, row + 1, row + 2, row + 3);
+                    const a = s * 2;
+                    const b = a + 1;
+                    const c = a + 2;
+                    const d = a + 3;
+                    // Upward-facing winding
+                    roadIndices.push(a, b, c, b, d, c);
+                    vergeIndices.push(a, b, c, b, d, c);
+                    edgeIndices.push(a, b, c, b, d, c);
                 }
             }
 
-            const roadGeo = new THREE.BufferGeometry();
+            const roadGeo = ownChunkGeo(new THREE.BufferGeometry());
             roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadPositions, 3));
+            roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUvs, 2));
             roadGeo.setIndex(roadIndices);
             roadGeo.computeVertexNormals();
             roadGeo.computeBoundingSphere();
             const roadMesh = new THREE.Mesh(roadGeo, roadMat);
             roadMesh.receiveShadow = true;
             roadMesh.frustumCulled = false;
+            roadMesh.userData.surface = 'road';
             chunkGroup.add(roadMesh);
 
-            const vergeGeo = new THREE.BufferGeometry();
+            const vergeGeo = ownChunkGeo(new THREE.BufferGeometry());
             vergeGeo.setAttribute('position', new THREE.Float32BufferAttribute(vergePositions, 3));
+            vergeGeo.setAttribute('uv', new THREE.Float32BufferAttribute(vergeUvs, 2));
             vergeGeo.setIndex(vergeIndices);
             vergeGeo.computeVertexNormals();
+            vergeGeo.computeBoundingSphere();
             const vergeMesh = new THREE.Mesh(vergeGeo, vergeMat);
             vergeMesh.receiveShadow = true;
             vergeMesh.frustumCulled = false;
+            vergeMesh.userData.surface = 'verge';
             chunkGroup.add(vergeMesh);
 
             [leftEdgePositions, rightEdgePositions].forEach(edgePos => {
-                const eGeo = new THREE.BufferGeometry();
+                const eGeo = ownChunkGeo(new THREE.BufferGeometry());
                 eGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePos, 3));
                 eGeo.setIndex(edgeIndices);
+                eGeo.computeVertexNormals();
+                eGeo.computeBoundingSphere();
                 const eMesh = new THREE.Mesh(eGeo, lineMat);
                 eMesh.frustumCulled = false;
                 chunkGroup.add(eMesh);
             });
 
-            // Build Continuous Steel Guardrail Ribbon & Support Posts on Valley Drop-off Side
-            [-1, 1].forEach(side => {
-                if ((side === -1 && !hasLeftRail) || (side === 1 && !hasRightRail)) return;
+            // Center dashed line (subdivided so every dash hugs the road hills)
+            const dummy = new THREE.Object3D();
+            [0.24, 0.74].forEach(frac => {
+                const dashZ = THREE.MathUtils.lerp(zStart, zEnd, frac);
+                const dashHalfLen = 2.35;
+                const dashHalfW = 0.08;
+                const dashSegs = 4;
+                const dPos = [];
+                const dIdx = [];
+                for (let k = 0; k <= dashSegs; k++) {
+                    const dz = dashZ + dashHalfLen - (k / dashSegs) * dashHalfLen * 2;
+                    const dx = getRoadX(dz);
+                    const dy = getRoadY(dz) + 0.072;
+                    dPos.push(dx - dashHalfW, dy, dz);
+                    dPos.push(dx + dashHalfW, dy, dz);
+                    if (k < dashSegs) {
+                        const a = k * 2;
+                        const b = a + 1;
+                        const c = a + 2;
+                        const d = a + 3;
+                        dIdx.push(a, b, c, b, d, c);
+                    }
+                }
+                const dashGeo = ownChunkGeo(new THREE.BufferGeometry());
+                dashGeo.setAttribute('position', new THREE.Float32BufferAttribute(dPos, 3));
+                dashGeo.setIndex(dIdx);
+                dashGeo.computeVertexNormals();
+                dashGeo.computeBoundingSphere();
+                const dash = new THREE.Mesh(dashGeo, lineMat);
+                dash.frustumCulled = false;
+                chunkGroup.add(dash);
+            });
 
+            // Continuous W-beam guardrails on the valley side(s)
+            const midZ = (zStart + zEnd) * 0.5;
+            const valleyTiltMid = Math.sin((-midZ) * 0.0032);
+            const railSides = [];
+            if (valleyTiltMid > -0.15) railSides.push(-1);
+            if (valleyTiltMid < 0.15) railSides.push(1);
+
+            const railPostMatrices = [];
+            const railProfile = [
+                [0.38, 0.0],
+                [0.50, 0.075],
+                [0.64, 0.075],
+                [0.76, 0.0]
+            ];
+
+            railSides.forEach(side => {
                 const beamPos = [];
                 const beamIdx = [];
+                const profileCount = railProfile.length;
+
                 for (let s = 0; s <= segZ; s++) {
                     const t = s / segZ;
                     const z = THREE.MathUtils.lerp(zStart, zEnd, t);
                     const rx = getRoadX(z);
                     const ry = getRoadY(z);
                     const angle = getRoadAngle(z);
-                    const gx = rx + Math.cos(angle) * side * railOffset;
-                    const gz = z - Math.sin(angle) * side * railOffset;
-
-                    beamPos.push(gx, ry + 0.44, gz);
-                    beamPos.push(gx, ry + 0.68, gz);
+                    railProfile.forEach(([py, bulge]) => {
+                        const off = railOffset + bulge;
+                        beamPos.push(
+                            rx + side * off,
+                            ry + py,
+                            z
+                        );
+                    });
 
                     if (s < segZ) {
-                        const r = s * 2;
-                        if (side === 1) {
-                            beamIdx.push(r, r + 2, r + 1, r + 1, r + 2, r + 3);
-                        } else {
-                            beamIdx.push(r, r + 1, r + 2, r + 1, r + 3, r + 2);
+                        for (let p = 0; p < profileCount - 1; p++) {
+                            const a = s * profileCount + p;
+                            const b = a + 1;
+                            const c = (s + 1) * profileCount + p;
+                            const d = c + 1;
+                            beamIdx.push(a, b, c, b, d, c);
                         }
                     }
 
-                    // Support posts every 2 segments
-                    if (s % 2 === 0 && s < segZ) {
-                        const post = new THREE.Mesh(railPostGeo, guardrailPostMat);
-                        post.position.set(gx + Math.cos(angle) * side * 0.08, ry + 0.34, gz - Math.sin(angle) * side * 0.08);
-                        post.rotation.y = angle;
-                        post.castShadow = true;
-                        chunkGroup.add(post);
+                    // Support posts at regular intervals
+                    if (s % 2 === 1 && s < segZ) {
+                        const gx = rx + side * railOffset;
+                        const gz = z;
+                        dummy.position.set(gx, ry + 0.32, gz);
+                        dummy.rotation.set(0, angle, 0);
+                        dummy.scale.set(1, 1, 1);
+                        dummy.updateMatrix();
+                        railPostMatrices.push(dummy.matrix.clone());
                     }
                 }
 
-                const beamGeo = new THREE.BufferGeometry();
+                const beamGeo = ownChunkGeo(new THREE.BufferGeometry());
                 beamGeo.setAttribute('position', new THREE.Float32BufferAttribute(beamPos, 3));
                 beamGeo.setIndex(beamIdx);
                 beamGeo.computeVertexNormals();
+                beamGeo.computeBoundingSphere();
                 const beamMesh = new THREE.Mesh(beamGeo, guardrailMat);
                 beamMesh.castShadow = true;
                 beamMesh.frustumCulled = false;
                 chunkGroup.add(beamMesh);
             });
 
-            // Crisp White Center Dashed Line (2 dashes per 30m chunk for authentic spacing)
-            [0.25, 0.75].forEach(frac => {
-                const dashZ = THREE.MathUtils.lerp(zStart, zEnd, frac);
-                const dashX = getRoadX(dashZ);
-                const dashY = getRoadY(dashZ) + 0.05;
-                const dashAngle = getRoadAngle(dashZ);
+            addInstancedMesh(chunkGroup, railPostGeo, guardrailPostMat, railPostMatrices, true);
 
-                const dashMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 5.2), lineMat);
-                dashMesh.rotation.x = -Math.PI / 2;
-                dashMesh.rotation.z = dashAngle;
-                dashMesh.position.set(dashX, dashY, dashZ);
-                chunkGroup.add(dashMesh);
+            // Delineator posts on open (non-guardrail) shoulders
+            const delPostMatrices = [];
+            const delCapMatrices = [];
+            const delBandMatrices = [];
+            [-1, 1].forEach(side => {
+                if (railSides.includes(side)) return;
+                for (let s = 1; s < segZ; s += 2) {
+                    const t = s / segZ;
+                    const z = THREE.MathUtils.lerp(zStart, zEnd, t);
+                    const rx = getRoadX(z);
+                    const ry = getRoadY(z);
+                    const angle = getRoadAngle(z);
+                    const dOff = halfW + 0.58;
+                    const px = rx + side * dOff;
+                    const pz = z;
+
+                    dummy.position.set(px, ry + 0.36, pz);
+                    dummy.rotation.set(0, angle, 0);
+                    dummy.scale.set(1, 1, 1);
+                    dummy.updateMatrix();
+                    delPostMatrices.push(dummy.matrix.clone());
+
+                    dummy.position.set(px, ry + 0.71, pz);
+                    dummy.updateMatrix();
+                    delCapMatrices.push(dummy.matrix.clone());
+
+                    dummy.position.set(px, ry + 0.52, pz);
+                    dummy.updateMatrix();
+                    delBandMatrices.push(dummy.matrix.clone());
+                }
             });
+            addInstancedMesh(chunkGroup, delineatorPostGeo, delineatorWhiteMat, delPostMatrices, true);
+            addInstancedMesh(chunkGroup, delineatorCapGeo, delineatorCapMat, delCapMatrices, false);
+            addInstancedMesh(chunkGroup, delineatorBandGeo, reflectorMat, delBandMatrices, false);
 
-            // 3. Clustered Valley Woods & Occasional Roadside Scrub (leaving rolling hills open & scenic)
-            const clusterSeed = index * 31 + 11;
-            const hasForestPatch = hash1(clusterSeed) > 0.35;
-            if (hasForestPatch) {
-                const forestSide = hash1(clusterSeed + 2.3) > 0.5 ? 1 : -1;
-                const clusterDist = halfW + 24 + hash1(clusterSeed + 4.1) * 75;
-                const clusterCenterZ = (zStart + zEnd) * 0.5;
-                const clusterCenterX = getRoadX(clusterCenterZ) + forestSide * clusterDist;
+            // ---------- 3. Instanced forest, shrubs and boulders ----------
+            const pineLowerM = [];
+            const pineMidM = [];
+            const pineTopM = [];
+            const leafMainM = [];
+            const leafTopM = [];
+            const blossomM = [];
+            const shrubM = [];
+            const rockM = [];
+            const trunkAllM = [];
 
-                const treeCount = 7 + Math.floor(hash1(clusterSeed + 6.7) * 7);
-                for (let t = 0; t < treeCount; t++) {
-                    const ts = clusterSeed + t * 17;
-                    const px = clusterCenterX + (hash1(ts) - 0.5) * 26;
-                    const pz = clusterCenterZ + (hash1(ts + 1.4) - 0.5) * 24;
-                    if (Math.abs(px - getRoadX(pz)) < halfW + 6) continue;
-                    const py = getTerrainHeight(px, pz);
-                    const scale = 0.7 + hash1(ts + 3.2) * 1.15;
+            const accentChance = state.season === 'spring' ? 0.38
+                : state.season === 'autumn' ? 0.44
+                : state.season === 'winter' ? 0.22
+                : 0.12;
 
-                    const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-                    trunk.position.set(px, py + 0.95 * scale, pz);
-                    trunk.scale.setScalar(scale);
-                    trunk.castShadow = true;
-                    chunkGroup.add(trunk);
+            const pushMatrix = (arr, x, y, z, sx, sy, sz, ry, rx, rz) => {
+                dummy.position.set(x, y, z);
+                dummy.rotation.set(rx || 0, ry || 0, rz || 0);
+                dummy.scale.set(sx, sy, sz);
+                dummy.updateMatrix();
+                arr.push(dummy.matrix.clone());
+            };
 
-                    const crownBottom = new THREE.Mesh(foliageBottomGeo, foliageMat);
-                    crownBottom.position.set(px, py + 2.8 * scale, pz);
-                    crownBottom.scale.setScalar(scale);
-                    crownBottom.castShadow = true;
-                    chunkGroup.add(crownBottom);
+            const addPine = (px, py, pz, scale, rotY, seed) => {
+                const jx = (hash1(seed + 2.1) - 0.5) * 0.24 * scale;
+                const jz = (hash1(seed + 4.7) - 0.5) * 0.24 * scale;
 
-                    const crownTop = new THREE.Mesh(foliageTopGeo, foliageLightMat);
-                    crownTop.position.set(px, py + 4.4 * scale, pz);
-                    crownTop.scale.setScalar(scale);
-                    crownTop.castShadow = true;
-                    chunkGroup.add(crownTop);
+                pushMatrix(trunkAllM, px, py + 0.72 * scale, pz, scale * 0.9, scale, scale * 0.9, rotY);
+                pushMatrix(pineLowerM, px, py + 2.02 * scale, pz, scale * (0.92 + hash1(seed + 1.3) * 0.14), scale, scale * (0.92 + hash1(seed + 1.3) * 0.14), rotY);
+                pushMatrix(pineMidM, px + jx, py + 3.08 * scale, pz + jz, scale * (0.9 + hash1(seed + 3.3) * 0.14), scale, scale * (0.9 + hash1(seed + 3.3) * 0.14), rotY + 0.55);
+                pushMatrix(pineTopM, px - jx * 0.6, py + 4.06 * scale, pz - jz * 0.6, scale, scale, scale, rotY + 1.1);
+            };
+
+            const addDeciduous = (px, py, pz, scale, rotY, accent, seed) => {
+                pushMatrix(trunkAllM, px, py + 0.86 * scale, pz, scale * 0.95, scale * 1.08, scale * 0.95, rotY);
+
+                const cosR = Math.cos(rotY);
+                const sinR = Math.sin(rotY);
+                const sx1 = 0.74 * scale;
+                const sx2 = (0.72 + hash1(seed + 6.2) * 0.14) * scale;
+                const mainMat = accent ? blossomM : leafMainM;
+
+                pushMatrix(mainMat, px, py + 3.02 * scale, pz, scale * 1.06, scale * 0.95, scale * 1.06, rotY, 0.08, 0.05);
+                pushMatrix(mainMat, px + cosR * 0.92 * scale, py + 2.52 * scale, pz - sinR * 0.92 * scale, sx1, sx1 * 0.9, sx1, rotY + 0.8, 0, 0.1);
+                pushMatrix(mainMat, px - cosR * 0.9 * scale, py + 2.56 * scale, pz + sinR * 0.9 * scale, sx1 * 0.94, sx1 * 0.86, sx1 * 0.94, rotY + 1.7, 0.1, 0);
+                pushMatrix(accent ? blossomM : leafTopM, px + sinR * 0.25 * scale, py + 3.82 * scale, pz + cosR * 0.25 * scale, sx2, sx2 * 0.9, sx2, rotY + 2.4, 0, 0);
+            };
+
+            const scatterCluster = (seedBase, side, centerDist, count, pineBias) => {
+                const cz = THREE.MathUtils.lerp(zStart + 2, zEnd - 2, hash1(seedBase + 0.13));
+                const cx = getRoadX(cz) + side * (halfW + centerDist);
+
+                for (let t = 0; t < count; t++) {
+                    const ts = seedBase + t * 19.7;
+                    const px = cx + (hash1(ts) - 0.5) * 31;
+                    const pz = cz + (hash1(ts + 1.9) - 0.5) * 25;
+                    if (pz < zEnd + 0.5 || pz > zStart - 0.5) continue;
+                    const offRoad = px - getRoadX(pz);
+                    if (Math.abs(offRoad) < halfW + 7.0) continue;
+                    if (Math.abs(offRoad) > CONFIG.TERRAIN_HALF_WIDTH - 14) continue;
+
+                    const py = getTerrainHeight(px, pz) - 0.08;
+                    const scale = 0.78 + hash1(ts + 3.3) * 0.62;
+                    const rotY = hash1(ts + 7.7) * Math.PI * 2;
+                    const isPine = hash1(ts + 5.2) < pineBias;
+
+                    if (isPine) {
+                        addPine(px, py, pz, scale * 1.02, rotY, ts);
+                    } else {
+                        addDeciduous(px, py, pz, scale, rotY, hash1(ts + 11.1) < accentChance, ts);
+                    }
+                }
+            };
+
+            // Main forest cluster
+            const clusterSeedA = index * 57.3 + 11.1;
+            const sideA = hash1(index * 13.7 + 2.2) > 0.5 ? 1 : -1;
+            scatterCluster(
+                clusterSeedA,
+                sideA,
+                15 + hash1(index * 3.1 + 5.0) * 42,
+                6 + Math.floor(hash1(index * 7.7 + 1.2) * 5),
+                0.52 + hash1(index * 2.9 + 8.4) * 0.18
+            );
+
+            // Secondary cluster on the other side (most chunks)
+            if (hash1(index * 4.9 + 7.3) > 0.16) {
+                const clusterSeedB = index * 91.7 + 31.4;
+                scatterCluster(
+                    clusterSeedB,
+                    -sideA,
+                    18 + hash1(index * 5.3 + 4.6) * 42,
+                    4 + Math.floor(hash1(index * 6.1 + 9.8) * 4),
+                    0.42 + hash1(index * 8.3 + 1.6) * 0.22
+                );
+            }
+
+            // Near-road sentinel trees for depth and framing
+            for (let k = 0; k < 3; k++) {
+                const ts = index * 41.3 + k * 27.7 + 71.9;
+                if (hash1(ts + 0.7) < 0.18) continue;
+                const pz = THREE.MathUtils.lerp(zStart - 2.5, zEnd + 2.5, hash1(ts + 2.3));
+                const side = hash1(ts + 4.1) > 0.5 ? 1 : -1;
+                const offset = halfW + 8.0 + hash1(ts + 6.4) * 8.0;
+                const px = getRoadX(pz) + side * offset;
+                const py = getTerrainHeight(px, pz) - 0.08;
+                const scale = 0.82 + hash1(ts + 8.8) * 0.42;
+                const rotY = hash1(ts + 9.9) * Math.PI * 2;
+                if (hash1(ts + 12.2) < 0.62) {
+                    addPine(px, py, pz, scale, rotY, ts);
+                } else {
+                    addDeciduous(px, py, pz, scale, rotY, hash1(ts + 14.6) < accentChance, ts);
                 }
             }
 
-            // Occasional small roadside bush/scrub on hillside bank
-            if (hash1(clusterSeed + 9.9) > 0.45) {
-                const sSide = hash1(clusterSeed + 12.1) > 0.5 ? 1 : -1;
-                const sz = THREE.MathUtils.lerp(zStart, zEnd, hash1(clusterSeed + 14.3));
-                const sx = getRoadX(sz) + sSide * (halfW + 3.5 + hash1(clusterSeed + 16.5) * 8);
-                const sy = getTerrainHeight(sx, sz);
-                const sc = 0.65 + hash1(clusterSeed + 18.7) * 0.75;
-
-                const shrub = new THREE.Mesh(shrubGeo, shrubMat);
-                shrub.position.set(sx, sy + 0.35 * sc, sz);
-                shrub.scale.set(sc * 1.35, sc * 0.85, sc * 1.2);
-                shrub.castShadow = true;
-                chunkGroup.add(shrub);
+            // Shrubs near the road edge
+            for (let k = 0; k < 3; k++) {
+                const ts = index * 37.1 + k * 17.9 + 5.3;
+                if (hash1(ts + 1.4) < 0.18) continue;
+                const pz = THREE.MathUtils.lerp(zStart - 1, zEnd + 1, hash1(ts + 2.6));
+                const side = hash1(ts + 4.2) > 0.5 ? 1 : -1;
+                const offset = halfW + 3.6 + hash1(ts + 6.1) * 10.5;
+                const px = getRoadX(pz) + side * offset;
+                if (Math.abs(px - getRoadX(pz)) < CONFIG.CORRIDOR_HALF + 0.8) continue;
+                const py = getTerrainHeight(px, pz);
+                const sc = 0.55 + hash1(ts + 8.3) * 0.7;
+                pushMatrix(shrubM, px, py + 0.34 * sc, pz, sc * 1.25, sc * 0.82, sc * 1.15, hash1(ts + 9.4) * 6.28);
             }
+
+            // Scattered roadside boulders
+            for (let k = 0; k < 2; k++) {
+                const ts = index * 63.7 + k * 21.3 + 3.9;
+                if (hash1(ts + 1.4) < 0.25) continue;
+                const pz = THREE.MathUtils.lerp(zStart - 1, zEnd + 1, hash1(ts + 2.6));
+                const side = hash1(ts + 4.2) > 0.5 ? 1 : -1;
+                const offset = halfW + 3.0 + hash1(ts + 6.1) * 22.0;
+                const px = getRoadX(pz) + side * offset;
+                if (Math.abs(px - getRoadX(pz)) < CONFIG.CORRIDOR_HALF + 0.9) continue;
+                const py = getTerrainHeight(px, pz);
+                const sc = 0.5 + hash1(ts + 8.3) * 0.8;
+                pushMatrix(rockM, px, py + 0.12 * sc, pz, sc * 1.15, sc * 0.75, sc, hash1(ts + 9.4) * 6.28, 0.1, 0.15);
+            }
+
+            addInstancedMesh(chunkGroup, treeTrunkGeo, trunkMat, trunkAllM, true);
+            addInstancedMesh(chunkGroup, pineLowerGeo, pineDarkMat, pineLowerM, true);
+            addInstancedMesh(chunkGroup, pineMidGeo, pineMidMat, pineMidM, true);
+            addInstancedMesh(chunkGroup, pineTopGeo, pineTopMat, pineTopM, true);
+            addInstancedMesh(chunkGroup, canopyBlobGeo, leafMainMat, leafMainM, true);
+            addInstancedMesh(chunkGroup, canopyBlobGeo, leafTopMat, leafTopM, true);
+            addInstancedMesh(chunkGroup, canopyBlobGeo, blossomMat, blossomM, true);
+            addInstancedMesh(chunkGroup, shrubGeo, shrubMat, shrubM, true);
+            addInstancedMesh(chunkGroup, rockGeo, rockMat, rockM, true);
 
             scene.add(chunkGroup);
             activeChunks.set(index, chunkGroup);
@@ -1364,16 +2400,11 @@
         function disposeChunk(index) {
             const group = activeChunks.get(index);
             if (!group) return;
-            const sharedGeos = new Set([
-                trunkGeo,
-                foliageBottomGeo,
-                foliageTopGeo,
-                shrubGeo,
-                railPostGeo
-            ]);
+            const disposables = group.userData.disposables || [];
+            disposables.forEach(g => g.dispose());
             group.traverse(obj => {
-                if (obj.geometry && !sharedGeos.has(obj.geometry)) {
-                    obj.geometry.dispose();
+                if (obj.isInstancedMesh && typeof obj.dispose === 'function') {
+                    obj.dispose();
                 }
             });
             scene.remove(group);
@@ -1391,11 +2422,40 @@
                 }
             }
 
-            for (const idx of activeChunks.keys()) {
+            for (const idx of Array.from(activeChunks.keys())) {
                 if (idx < minIdx || idx > maxIdx) {
                     disposeChunk(idx);
                 }
             }
+        }
+
+        // Winter snowfall + slow cloud drift
+        let weatherTime = 0;
+        function updateWeather(dt) {
+            weatherTime += dt;
+
+            const targetSnow = state.season === 'winter' ? 0.9 : 0;
+            snowMat.opacity += (targetSnow - snowMat.opacity) * Math.min(1, dt * 1.8);
+            snowPoints.visible = snowMat.opacity > 0.01;
+
+            if (snowPoints.visible) {
+                snowPoints.position.copy(camera.position);
+                const arr = snowGeo.attributes.position.array;
+                for (let i = 0; i < SNOW_COUNT; i++) {
+                    const flake = snowFlakes[i];
+                    arr[i * 3 + 1] -= flake.speed * dt;
+                    arr[i * 3] += Math.sin(weatherTime * 0.8 + flake.phase) * flake.drift * dt;
+                    arr[i * 3 + 2] += Math.cos(weatherTime * 0.6 + flake.phase) * flake.drift * dt * 0.4;
+                    if (arr[i * 3 + 1] < -9) {
+                        arr[i * 3 + 1] += 42;
+                        arr[i * 3] = (Math.random() - 0.5) * 84;
+                        arr[i * 3 + 2] = -58 + Math.random() * 76;
+                    }
+                }
+                snowGeo.attributes.position.needsUpdate = true;
+            }
+
+            cloudGroup.rotation.y = car.heading + weatherTime * 0.003;
         }
 
         // ==========================================
@@ -1409,6 +2469,22 @@
             state.lastToastTimeout = setTimeout(() => {
                 toast.classList.add('opacity-0');
             }, 2200);
+        }
+
+        function applyRoadColor() {
+            const tp = TIME_PRESETS[state.timeOfDay] || TIME_PRESETS.midday;
+            const color = srgb(tp.road);
+            if (state.season === 'winter') {
+                color.lerp(srgb(SEASON_PRESETS.winter.roadTint), state.timeOfDay === 'night' ? 0.20 : 0.28);
+            }
+            roadMat.color.copy(color);
+        }
+
+        function rebuildAllChunks() {
+            for (const idx of Array.from(activeChunks.keys())) {
+                disposeChunk(idx);
+            }
+            updateWorldChunks();
         }
 
         function setVehicle(type) {
@@ -1426,32 +2502,26 @@
         function setSeason(season) {
             const preset = SEASON_PRESETS[season];
             if (!preset) return;
+            if (state.season === season) {
+                showToast(`Season: ${season.charAt(0).toUpperCase() + season.slice(1)}`);
+                return;
+            }
             state.season = season;
 
-            vergeMat.color.setHex(preset.verge);
-            foliageMat.color.setHex(preset.foliageBottom);
-            foliageLightMat.color.setHex(preset.foliageTop);
-            shrubMat.color.setHex(preset.shrub);
+            setSrgb(vergeMat.color, preset.verge);
+            setSrgb(trunkMat.color, preset.trunk);
+            setSrgb(pineDarkMat.color, preset.pineDark);
+            setSrgb(pineMidMat.color, preset.pineMid);
+            setSrgb(pineTopMat.color, preset.pineTop);
+            setSrgb(leafMainMat.color, preset.leafMain);
+            setSrgb(leafTopMat.color, preset.leafTop);
+            setSrgb(blossomMat.color, preset.blossom);
+            setSrgb(shrubMat.color, preset.shrub);
+            setSrgb(rockMat.color, preset.rock);
+            applyRoadColor();
 
-            // Re-tint active terrain chunks
-            activeChunks.forEach(group => {
-                group.traverse(obj => {
-                    if (obj.userData && obj.userData.isTerrainMesh) {
-                        const posAttr = obj.geometry.attributes.position;
-                        const colAttr = obj.geometry.attributes.color;
-                        for (let i = 0; i < posAttr.count; i++) {
-                            const c = getTerrainVertexColor(
-                                posAttr.getX(i),
-                                posAttr.getY(i),
-                                posAttr.getZ(i),
-                                preset
-                            );
-                            colAttr.setXYZ(i, c.r, c.g, c.b);
-                        }
-                        colAttr.needsUpdate = true;
-                    }
-                });
-            });
+            // Rebuild chunks so terrain colors and seasonal tree accents stay in sync
+            rebuildAllChunks();
 
             ['spring', 'summer', 'autumn', 'winter'].forEach(k => {
                 const btn = document.getElementById(`btn-season-${k}`);
@@ -1465,19 +2535,38 @@
             if (!preset) return;
             state.timeOfDay = timeKey;
 
-            scene.background.setHex(preset.sky);
-            scene.fog.color.setHex(preset.fog);
+            // Scene background is a raw sRGB clear color in r128; fog is linear in the shader.
+            scene.background.setHex(preset.fog);
+            scene.fog.color.copy(srgb(preset.fog));
             scene.fog.density = preset.fogDensity;
 
-            sunMat.color.setHex(preset.sunColor);
-            dirLight.color.setHex(preset.sunLight);
-            hemiLight.color.setHex(preset.hemiSky);
-            hemiLight.groundColor.setHex(preset.hemiGround);
-            roadMat.color.setHex(preset.road);
+            setSrgb(skyUniforms.topColor.value, preset.skyTop);
+            setSrgb(skyUniforms.horizonColor.value, preset.skyHorizon);
+            setSrgb(skyUniforms.bottomColor.value, preset.skyBottom);
+            setSrgb(skyUniforms.glowColor.value, preset.skyGlow);
 
-            const beamIntensity = preset.headlights ? 2.6 : 0;
+            setSrgb(sunMat.color, preset.sunColor);
+            sunMesh.scale.set(preset.sunScale, preset.sunScale, 1);
+
+            setSrgb(cloudMat.color, preset.cloudColor);
+            cloudMat.opacity = preset.cloudOpacity;
+            starMat.opacity = preset.starOpacity;
+
+            mountainMaterialList.forEach(mat => setSrgb(mat.color, preset.mountainTint));
+
+            setSrgb(dirLight.color, preset.sunLight);
+            setSrgb(hemiLight.color, preset.hemiSky);
+            setSrgb(hemiLight.groundColor, preset.hemiGround);
+            dirLight.intensity = preset.dirIntensity;
+            hemiLight.intensity = preset.hemiIntensity;
+            renderer.toneMappingExposure = preset.exposure;
+
+            applyRoadColor();
+
+            const beamIntensity = preset.headlights ? 4.2 : 0;
             leftBeam.intensity = beamIntensity;
             rightBeam.intensity = beamIntensity;
+            headGlowMat.opacity = preset.headlights ? 0.62 : 0;
 
             document.getElementById('status-dot').style.backgroundColor = preset.dotColor;
 
@@ -1493,7 +2582,7 @@
             if (!profile) return;
             state.roadStyle = styleKey;
 
-            // Rebuild world chunks around player to apply the new road curvature & hills cleanly
+            // Rebuild the world around the player to apply the new road curvature and hills
             for (const idx of Array.from(activeChunks.keys())) {
                 disposeChunk(idx);
             }
@@ -1526,7 +2615,8 @@
         function resetCarToRoad() {
             const z = car.position.z;
             car.position.x = getRoadX(z);
-            car.position.y = getRoadY(z) + 0.05;
+            car.position.z = z;
+            car.position.y = getSurfaceHeight(car.position.x, z) + GROUND_CLEARANCE;
             car.heading = getRoadAngle(z);
             car.speed = Math.max(0, car.speed * 0.4);
             car.vy = 0;
@@ -1535,6 +2625,7 @@
             car.maxJumpHeight = 0;
             car.suspensionOffset = 0;
             car.suspensionVel = 0;
+            car.landingShake = 0;
             car.lateralVel = 0;
             car.steerAngle = 0;
             showToast('Centered on road');
@@ -1545,6 +2636,14 @@
         // ==========================================
         window.addEventListener('keydown', e => {
             const code = e.code;
+            const modalOpen = !document.getElementById('smoketest-modal').classList.contains('hidden');
+            const isDriveKey = code === 'Space' || code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight';
+            // Keep drive keys from scrolling or activating a focused header button.
+            if (isDriveKey && !modalOpen) {
+                e.preventDefault();
+                const focused = document.activeElement;
+                if (focused && focused.tagName === 'BUTTON') focused.blur();
+            }
             if (code === 'KeyW' || code === 'ArrowUp') {
                 keys.forward = true;
                 if (state.autoDrive) toggleAutoDrive();
@@ -1570,6 +2669,7 @@
             }
             if (code === 'KeyC') cycleCamera();
             if (code === 'KeyR') resetCarToRoad();
+            if (code === 'Escape') closeSmokeTest();
         });
 
         window.addEventListener('keyup', e => {
@@ -1598,6 +2698,7 @@
             };
             el.addEventListener('touchstart', press, { passive: false });
             el.addEventListener('touchend', release, { passive: false });
+            el.addEventListener('touchcancel', release, { passive: false });
             el.addEventListener('mousedown', press);
             el.addEventListener('mouseup', release);
             el.addEventListener('mouseleave', release);
@@ -1608,6 +2709,12 @@
         bindTouchButton('touch-gas', 'forward');
         bindTouchButton('touch-brake', 'backward');
         bindTouchButton('touch-boost', 'boost');
+
+        // Release held inputs if the window loses focus (prevents stuck controls)
+        window.addEventListener('blur', () => {
+            Object.keys(keys).forEach(k => { keys[k] = false; });
+            document.querySelectorAll('.touch-btn.pressed').forEach(el => el.classList.remove('pressed'));
+        });
 
         // ==========================================
         // 9. VEHICLE PHYSICS, GRAVITY & CAMERA
@@ -1699,7 +2806,7 @@
             // Previous & Next horizontal coordinates
             const prevX = car.position.x;
             const prevZ = car.position.z;
-            const prevGroundY = getTerrainHeight(prevX, prevZ);
+            const prevGroundY = getSurfaceHeight(prevX, prevZ);
 
             const moveX = (forwardX * car.speed + rightX * car.lateralVel) * dt;
             const moveZ = (forwardZ * car.speed + rightZ * car.lateralVel) * dt;
@@ -1707,8 +2814,8 @@
             car.position.x += moveX;
             car.position.z += moveZ;
 
-            const groundY = getTerrainHeight(car.position.x, car.position.z);
-            const groundTargetY = groundY + 0.05;
+            const groundY = getSurfaceHeight(car.position.x, car.position.z);
+            const groundTargetY = groundY + GROUND_CLEARANCE;
 
             // Track total distance driven
             if (Math.abs(car.speed) > 0.2) {
@@ -1718,7 +2825,7 @@
             // ==========================================
             // TRUE VERTICAL GRAVITY & CREST LAUNCH PHYSICS
             // ==========================================
-            const terrainSlopeRate = dt > 0 ? (groundTargetY - (prevGroundY + 0.05)) / dt : 0;
+            const terrainSlopeRate = dt > 0 ? (groundTargetY - (prevGroundY + GROUND_CLEARANCE)) / dt : 0;
 
             if (!car.isAirborne) {
                 const predictedAirY = car.position.y + car.vy * dt - 0.5 * GRAVITY * dt * dt;
@@ -1779,8 +2886,8 @@
             car.landingShake = Math.max(0, car.landingShake - dt * 2.8);
 
             // Sample terrain slightly ahead & to the side for ground pitch & roll
-            const sampleAheadY = getTerrainHeight(car.position.x + forwardX * 2.0, car.position.z + forwardZ * 2.0);
-            const sampleRightY = getTerrainHeight(car.position.x + rightX * 1.2, car.position.z + rightZ * 1.2);
+            const sampleAheadY = getSurfaceHeight(car.position.x + forwardX * 2.0, car.position.z + forwardZ * 2.0);
+            const sampleRightY = getSurfaceHeight(car.position.x + rightX * 1.2, car.position.z + rightZ * 1.2);
 
             if (!car.isAirborne) {
                 const targetPitch = Math.atan2(sampleAheadY - groundY, 2.0);
@@ -1823,13 +2930,14 @@
 
             // Taillight brake glow
             const isBraking = !car.isAirborne && ((keys.backward && car.speed > 0.5) || keys.handbrake);
-            taillightMat.color.setHex(isBraking ? 0xe11d48 : 0x3b1214);
+            taillightMat.color.copy(isBraking ? TAIL_BRIGHT : TAIL_DIM);
 
             // Scale & fade ground contact shadow when airborne over hills
             const heightAboveGround = Math.max(0, car.position.y - groundTargetY);
             const shadowFactor = Math.max(0.15, 1.0 - heightAboveGround * 0.14);
-            contactShadowMesh.position.y = -heightAboveGround + 0.03;
-            contactShadowMesh.scale.setScalar(1.0 + heightAboveGround * 0.08);
+            contactShadowMesh.position.y = -heightAboveGround + 0.012;
+            const shadowGrow = 1.0 + heightAboveGround * 0.08;
+            contactShadowMesh.scale.set(contactShadowBase.x * shadowGrow, contactShadowBase.y * shadowGrow, contactShadowBase.z * shadowGrow);
             contactShadowMesh.material.opacity = shadowFactor;
 
             // Update landing dust particles
@@ -1850,14 +2958,16 @@
         // Smooth camera tracking position
         const currentCamPos = new THREE.Vector3();
         const currentCamLook = new THREE.Vector3();
+        const _desiredCamPos = new THREE.Vector3();
+        const _desiredCamLook = new THREE.Vector3();
 
         function updateCamera(dt) {
             const vSpec = VEHICLE_SPECS[state.vehicle] || VEHICLE_SPECS.car;
             const forwardX = -Math.sin(car.heading);
             const forwardZ = -Math.cos(car.heading);
 
-            const desiredPos = new THREE.Vector3();
-            const desiredLook = new THREE.Vector3();
+            const desiredPos = _desiredCamPos;
+            const desiredLook = _desiredCamLook;
 
             if (state.cameraMode === 0) {
                 const jumpZoom = car.isAirborne ? Math.min(2.6, car.maxJumpHeight * 0.3) : 0;
@@ -1897,7 +3007,7 @@
             }
 
             // Ensure camera never clips below terrain
-            const camGroundY = getTerrainHeight(desiredPos.x, desiredPos.z);
+            const camGroundY = getSurfaceHeight(desiredPos.x, desiredPos.z);
             if (desiredPos.y < camGroundY + 1.1) {
                 desiredPos.y = camGroundY + 1.1;
             }
@@ -1924,19 +3034,34 @@
             camera.updateProjectionMatrix();
         }
 
+        const _sunWorldPos = new THREE.Vector3();
         function updateEnvironment() {
             const preset = TIME_PRESETS[state.timeOfDay] || TIME_PRESETS.midday;
-            // Keep sun and directional shadows tracking smoothly along with the car
-            sunMesh.position.set(
-                car.position.x + preset.sunXOffset,
-                car.position.y + preset.sunYOffset,
-                car.position.z - 360
-            );
+            const fX = -Math.sin(car.heading);
+            const fZ = -Math.cos(car.heading);
+            const rX = Math.cos(car.heading);
+            const rZ = -Math.sin(car.heading);
 
+            // Sun / moon sprite sits far ahead of the current road heading, offset to the side
+            _sunWorldPos.set(
+                car.position.x + fX * 360 + rX * preset.sunXOffset,
+                car.position.y + preset.sunYOffset,
+                car.position.z + fZ * 360 + rZ * preset.sunXOffset
+            );
+            sunMesh.position.copy(_sunWorldPos);
+            skyUniforms.sunDirection.value.copy(_sunWorldPos).sub(camera.position).normalize();
+
+            // Atmosphere elements follow the camera so the horizon never ends
+            skyDome.position.copy(camera.position);
+            starField.position.copy(camera.position);
+            cloudGroup.position.set(car.position.x, car.position.y * 0.35, car.position.z);
+            mountainGroup.position.set(car.position.x, car.position.y - 25, car.position.z);
+
+            // Directional light and shadows track the same sun direction as the sprite
             dirLight.position.set(
-                car.position.x + preset.sunXOffset * 0.5,
-                car.position.y + Math.max(35, preset.sunYOffset),
-                car.position.z - 55
+                car.position.x + fX * 75 + rX * preset.sunXOffset * 0.6,
+                car.position.y + Math.max(42, preset.sunYOffset),
+                car.position.z + fZ * 75 + rZ * preset.sunXOffset * 0.6
             );
             dirLight.target.position.copy(car.position);
             dirLight.target.updateMatrixWorld();
@@ -1987,8 +3112,9 @@
 
             updateCarPhysics(dt);
             updateWorldChunks();
-            updateEnvironment();
             updateCamera(dt);
+            updateEnvironment();
+            updateWeather(dt);
             updateHUD();
 
             renderer.render(scene, camera);
@@ -2001,33 +3127,45 @@
         });
 
         function initSimulator() {
-            // Ensure renderer matches current viewport dimensions
+            // Ensure renderer matches the current viewport
             renderer.setSize(window.innerWidth, window.innerHeight);
             camera.aspect = window.innerWidth / window.innerHeight;
+            camera.fov = 58;
             camera.updateProjectionMatrix();
 
-            // Position car cleanly on the starting road spline
-            car.position.set(getRoadX(0), getRoadY(0) + 0.05, 0);
+            // Place the vehicle cleanly on the starting road spline
+            const startX = getRoadX(0);
+            car.position.set(startX, getSurfaceHeight(startX, 0) + GROUND_CLEARANCE, 0);
             car.heading = getRoadAngle(0);
+            car.speed = 0;
             car.vy = 0;
             car.isAirborne = false;
+            car.pitch = 0;
+            car.roll = 0;
 
+            const vSpec = VEHICLE_SPECS[state.vehicle] || VEHICLE_SPECS.car;
             const forwardX = -Math.sin(car.heading);
             const forwardZ = -Math.cos(car.heading);
             currentCamPos.set(
-                car.position.x - forwardX * 6.4,
-                car.position.y + 2.4,
-                car.position.z - forwardZ * 6.4
+                car.position.x - forwardX * vSpec.camDist,
+                car.position.y + vSpec.camHeight,
+                car.position.z - forwardZ * vSpec.camDist
             );
             currentCamLook.set(
                 car.position.x + forwardX * 16,
-                car.position.y + 1.25,
+                car.position.y + vSpec.camHeight * 0.55,
                 car.position.z + forwardZ * 16
             );
+            camera.position.copy(currentCamPos);
+            camera.lookAt(currentCamLook);
 
             updateWorldChunks();
             updateEnvironment();
+            updateHUD();
+            renderer.render(scene, camera);
+
             requestAnimationFrame(animate);
+            window.__zenReady = true;
 
             // Auto-run smoke test if ?test=1 is present in URL
             if (new URLSearchParams(window.location.search).get('test') === '1') {
@@ -2048,7 +3186,7 @@
             document.getElementById('smoketest-modal').classList.add('hidden');
         }
 
-        async function runSmokeTest() {
+        function runSmokeTest() {
             const modal = document.getElementById('smoketest-modal');
             const resultsEl = document.getElementById('smoketest-results');
             const badgeEl = document.getElementById('smoketest-badge');
@@ -2057,142 +3195,401 @@
             modal.classList.remove('hidden');
             resultsEl.innerHTML = '';
             badgeEl.textContent = 'RUNNING...';
-            badgeEl.className = 'text-[11px] font-mono-tech px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30';
+            badgeEl.className = 'text-[11px] font-mono-tech px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 whitespace-nowrap';
             summaryEl.textContent = 'Executing subsystem checks...';
 
-            const savedState = {
-                pos: car.position.clone(),
+            const savedCar = {
+                position: car.position.clone(),
                 heading: car.heading,
                 speed: car.speed,
+                vy: car.vy,
+                isAirborne: car.isAirborne,
+                airTime: car.airTime,
+                maxJumpHeight: car.maxJumpHeight,
+                suspensionOffset: car.suspensionOffset,
+                suspensionVel: car.suspensionVel,
+                landingShake: car.landingShake,
+                lateralVel: car.lateralVel,
+                steerAngle: car.steerAngle,
+                pitch: car.pitch,
+                roll: car.roll,
+                wheelSpin: car.wheelSpin
+            };
+            const savedState = {
                 vehicle: state.vehicle,
                 season: state.season,
                 timeOfDay: state.timeOfDay,
                 roadStyle: state.roadStyle,
                 cameraMode: state.cameraMode,
                 autoDrive: state.autoDrive,
-                distance: state.distanceDriven
+                distanceDriven: state.distanceDriven
             };
+            const savedKeys = Object.assign({}, keys);
+            const savedCamPos = currentCamPos.clone();
+            const savedCamLook = currentCamLook.clone();
+            const savedFov = camera.fov;
 
             let passed = 0;
             let failed = 0;
+            const checks = [];
 
             function recordCheck(name, condition, detail) {
-                if (condition) passed++; else failed++;
+                const ok = Boolean(condition);
+                if (ok) passed++; else failed++;
+                checks.push({ name, pass: ok, detail });
+
                 const row = document.createElement('div');
-                row.className = `flex items-start justify-between gap-2 p-2 rounded-lg ${condition ? 'bg-emerald-500/10 border border-emerald-500/20' : 'bg-rose-500/15 border border-rose-500/30'}`;
-                row.innerHTML = `
-                    <div>
-                        <div class="font-semibold ${condition ? 'text-emerald-300' : 'text-rose-300'}">${condition ? '✔ PASS' : '✘ FAIL'} — ${name}</div>
-                        <div class="text-[11px] text-white/60 mt-0.5">${detail}</div>
-                    </div>
-                `;
+                row.className = `flex items-start gap-2.5 p-2.5 rounded-xl border ${ok ? 'bg-emerald-500/10 border-emerald-400/20' : 'bg-rose-500/15 border-rose-400/30'}`;
+
+                const mark = document.createElement('span');
+                mark.className = `mt-0.5 w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${ok ? 'bg-emerald-400/20 text-emerald-300' : 'bg-rose-400/25 text-rose-300'}`;
+                mark.textContent = ok ? '✓' : '✕';
+
+                const body = document.createElement('div');
+                body.className = 'min-w-0';
+
+                const title = document.createElement('div');
+                title.className = `font-semibold ${ok ? 'text-emerald-300' : 'text-rose-300'}`;
+                title.textContent = `${ok ? 'PASS' : 'FAIL'} — ${name}`;
+
+                const detailEl = document.createElement('div');
+                detailEl.className = 'text-[11px] text-white/60 mt-0.5 leading-relaxed break-words';
+                detailEl.textContent = detail;
+
+                body.appendChild(title);
+                body.appendChild(detailEl);
+                row.appendChild(mark);
+                row.appendChild(body);
                 resultsEl.appendChild(row);
             }
 
             try {
-                // 1. WebGL Renderer & Scene Graph Integrity
+                // Normalize the car to a clean test state
+                Object.keys(keys).forEach(k => { keys[k] = false; });
+                state.autoDrive = false;
+                const adBtnEl = document.getElementById('btn-autodrive');
+                if (adBtnEl.classList.contains('active')) {
+                    adBtnEl.classList.remove('active');
+                    document.getElementById('autodrive-label').textContent = 'autodrive off';
+                }
+
+                const testZ = car.position.z < -10 ? Math.round(car.position.z) : -30;
+                const placeAtRoad = z => {
+                    const rx = getRoadX(z);
+                    car.position.set(rx, getSurfaceHeight(rx, z) + GROUND_CLEARANCE, z);
+                    car.heading = getRoadAngle(z);
+                    car.speed = 0;
+                    car.vy = 0;
+                    car.isAirborne = false;
+                    car.airTime = 0;
+                    car.maxJumpHeight = 0;
+                    car.suspensionOffset = 0;
+                    car.suspensionVel = 0;
+                    car.landingShake = 0;
+                    car.lateralVel = 0;
+                    car.steerAngle = 0;
+                    car.pitch = 0;
+                    car.roll = 0;
+                };
+                placeAtRoad(testZ);
+                updateWorldChunks();
+                updateCarPhysics(0.016);
+
+                // 1. WebGL, world streaming, road winding and mesh sanity
                 const gl = renderer.getContext();
-                const hasValidChunks = activeChunks.size >= CONFIG.VISIBLE_CHUNKS_AHEAD;
-                let validBounds = true;
+                const expectedChunkCount = CONFIG.VISIBLE_CHUNKS_AHEAD + CONFIG.VISIBLE_CHUNKS_BEHIND + 1;
+                let chunksOk = activeChunks.size >= expectedChunkCount;
+                let roadWindingOk = true;
+                let chunkContentsOk = true;
+
                 activeChunks.forEach(group => {
+                    let hasTerrain = false;
+                    let hasRoad = false;
                     group.traverse(obj => {
-                        if (obj.isMesh && obj.geometry && !obj.geometry.boundingSphere) {
-                            validBounds = false;
+                        if (obj.userData && obj.userData.isTerrainMesh) {
+                            hasTerrain = true;
+                            if (!obj.geometry.attributes.position || obj.geometry.attributes.position.count < 100) {
+                                chunkContentsOk = false;
+                            }
+                        }
+                        if (obj.userData && obj.userData.surface === 'road') {
+                            hasRoad = true;
+                            const pos = obj.geometry.attributes.position;
+                            const idx = obj.geometry.index;
+                            if (!pos || !idx || idx.count < 6) {
+                                roadWindingOk = false;
+                            } else {
+                                const a = new THREE.Vector3().fromBufferAttribute(pos, idx.getX(0));
+                                const b = new THREE.Vector3().fromBufferAttribute(pos, idx.getX(1));
+                                const c = new THREE.Vector3().fromBufferAttribute(pos, idx.getX(2));
+                                const normal = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a));
+                                if (!(normal.y > 0)) roadWindingOk = false;
+                            }
                         }
                     });
+                    if (!hasTerrain || !hasRoad) chunkContentsOk = false;
                 });
+
+                const firstRoadTop = getRoadY(testZ) + 0.055;
+                const terrainClearance = firstRoadTop - getTerrainHeight(getRoadX(testZ), testZ);
+                const worldOk = Boolean(gl && !gl.isContextLost()) && chunksOk && roadWindingOk && chunkContentsOk &&
+                    terrainClearance > 0.08 && terrainClearance < 0.35;
                 recordCheck(
-                    'WebGL & Chunk Frustum Bounds',
-                    Boolean(gl && !gl.isContextLost() && hasValidChunks && validBounds),
-                    `Active chunks: ${activeChunks.size}, Bounding spheres valid: ${validBounds}`
+                    'WebGL, World Streaming & Road Mesh',
+                    worldOk,
+                    `GL healthy: ${Boolean(gl && !gl.isContextLost())}, chunks: ${activeChunks.size}, road faces up: ${roadWindingOk}, terrain below road: ${terrainClearance.toFixed(3)} m`
                 );
 
-                // 2. Procedural Road & Terrain Alignment
-                const sampleZ = -120;
-                const rx = getRoadX(sampleZ);
-                const ry = getRoadY(sampleZ);
-                const ty = getTerrainHeight(rx, sampleZ);
-                const aligned = Math.abs(ry - ty) < 0.05 && Number.isFinite(rx) && Number.isFinite(ry);
+                // 2. Road and surface height alignment
+                const sampleZ = testZ - 45;
+                const sampleRX = getRoadX(sampleZ);
+                const sampleRoadTop = getRoadY(sampleZ) + 0.055;
+                const sampleSurface = getSurfaceHeight(sampleRX, sampleZ);
+                const offX = sampleRX + 60;
+                const offSurface = getSurfaceHeight(offX, sampleZ);
+                const offTerrain = getTerrainHeight(offX, sampleZ);
+                const aligned = Math.abs(sampleSurface - sampleRoadTop) < 0.005 &&
+                    Math.abs(offSurface - offTerrain) < 0.02 &&
+                    Number.isFinite(sampleRX) && Number.isFinite(sampleRoadTop);
                 recordCheck(
-                    'Road/Terrain Spline Alignment',
+                    'Road / Surface Height Alignment',
                     aligned,
-                    `Road Y (${ry.toFixed(2)}) matches Terrain Y (${ty.toFixed(2)}) at Z=${sampleZ}`
+                    `Road top ${sampleRoadTop.toFixed(2)} m = drive surface ${sampleSurface.toFixed(2)} m at Z=${sampleZ}; off-road blend error ${Math.abs(offSurface - offTerrain).toFixed(4)} m`
                 );
 
-                // 3. Forward Acceleration & Steering Physics
-                resetCarToRoad();
+                // 3. Throttle, braking and steering
+                placeAtRoad(testZ);
                 keys.forward = true;
                 for (let i = 0; i < 30; i++) updateCarPhysics(0.016);
                 keys.forward = false;
-                const movedForward = car.speed > 5 && car.position.z < -2;
+                const speedAfterThrottle = car.speed;
+                const movedForward = testZ - car.position.z;
+
+                keys.backward = true;
+                for (let i = 0; i < 12; i++) updateCarPhysics(0.016);
+                keys.backward = false;
+                const speedAfterBrake = car.speed;
+
+                car.speed = 12;
+                const headingBefore = car.heading;
+                keys.left = true;
+                for (let i = 0; i < 24; i++) updateCarPhysics(0.016);
+                keys.left = false;
+                const headingChange = Math.abs(car.heading - headingBefore);
+
+                const driveOk = speedAfterThrottle > 5 && movedForward > 1.5 &&
+                    speedAfterBrake < speedAfterThrottle - 1 && headingChange > 0.03;
                 recordCheck(
-                    'Throttle & Forward Motion',
-                    movedForward,
-                    `Speed reached ${Math.round(car.speed * 2.6)} KM/H, Z=${car.position.z.toFixed(2)}`
+                    'Throttle, Braking & Steering',
+                    driveOk,
+                    `0 → ${Math.round(speedAfterThrottle * 2.6)} km/h, braked to ${Math.round(speedAfterBrake * 2.6)} km/h, heading change ${(headingChange * 57.2958).toFixed(1)}°`
                 );
 
-                // 4. Gravity & Airborne Crest Physics
-                // 5. Day/Night Cycle & Seasons Presets
+                // 4. Gravity and landing
+                placeAtRoad(testZ);
+                car.position.y += 6.0;
+                car.isAirborne = true;
+                let airborneFrames = 0;
+                let landed = false;
+                for (let i = 0; i < 260; i++) {
+                    updateCarPhysics(0.016);
+                    if (car.isAirborne) {
+                        airborneFrames++;
+                    } else if (airborneFrames > 0) {
+                        landed = true;
+                        break;
+                    }
+                }
+                const restY = getSurfaceHeight(car.position.x, car.position.z) + GROUND_CLEARANCE;
+                const gravityOk = landed && !car.isAirborne &&
+                    Math.abs(car.position.y - restY) < 0.03 &&
+                    car.maxJumpHeight > 4.5;
+                recordCheck(
+                    'Gravity & Landing',
+                    gravityOk,
+                    `6 m drop landed after ${airborneFrames} frames (max height ${car.maxJumpHeight.toFixed(1)} m), resting on surface: ${Math.abs(car.position.y - restY).toFixed(3)} m`
+                );
+
+                // 5. Day/night lights, sky and four seasons
                 setTimeOfDay('night');
-                const nightOk = state.timeOfDay === 'night' && leftBeam.intensity > 0;
+                const nightOk = state.timeOfDay === 'night' &&
+                    leftBeam.intensity > 0 && rightBeam.intensity > 0 &&
+                    starMat.opacity > 0.5 && headGlowMat.opacity > 0.3;
                 setTimeOfDay('midday');
-                const middayOk = state.timeOfDay === 'midday' && leftBeam.intensity === 0;
+                const middayOk = state.timeOfDay === 'midday' &&
+                    leftBeam.intensity === 0 && starMat.opacity < 0.01 && headGlowMat.opacity === 0;
+
                 setSeason('winter');
-                const winterOk = state.season === 'winter';
+                for (let i = 0; i < 8; i++) updateWeather(0.2);
+                const winterOk = state.season === 'winter' &&
+                    colorNear(pineTopMat.color, srgb(SEASON_PRESETS.winter.pineTop)) &&
+                    colorNear(vergeMat.color, srgb(SEASON_PRESETS.winter.verge)) &&
+                    activeChunks.size >= expectedChunkCount &&
+                    snowMat.opacity > 0.5 && snowPoints.visible;
                 setSeason('summer');
+                const summerOk = state.season === 'summer' &&
+                    colorNear(pineTopMat.color, srgb(SEASON_PRESETS.summer.pineTop)) &&
+                    colorNear(leafMainMat.color, srgb(SEASON_PRESETS.summer.leafMain));
+
                 recordCheck(
                     'Day/Night Cycle & Four Seasons',
-                    nightOk && middayOk && winterOk,
-                    `Night headlights (${nightOk}), Midday sun (${middayOk}), Winter snow (${winterOk})`
+                    nightOk && middayOk && winterOk && summerOk,
+                    `Night headlights & stars (${nightOk}), midday reset (${middayOk}), winter snow (${winterOk}), summer foliage (${summerOk})`
                 );
 
-                // 6. Vehicles, Road Customization & Camera Modes
+                // 6. Vehicles, camera modes, road styles and reset
                 setVehicle('moto');
-                const motoOk = state.vehicle === 'moto' && wheels.length === 2;
+                const motoOk = state.vehicle === 'moto' && wheels.length === 2 && contactShadowBase.x < 0.7;
                 setVehicle('bus');
-                const busOk = state.vehicle === 'bus' && wheels.length === 6;
+                const busOk = state.vehicle === 'bus' && wheels.length === 6 && contactShadowBase.x > 1.1;
                 setVehicle('car');
-                const startCam = state.cameraMode;
+                const carOk = state.vehicle === 'car' && wheels.length === 4 && contactShadowBase.x === 1;
+
+                const camBefore = state.cameraMode;
                 cycleCamera();
-                const camCycled = state.cameraMode !== startCam;
+                const camChanged = state.cameraMode !== camBefore;
+                cycleCamera();
+                cycleCamera();
+
+                placeAtRoad(testZ);
+                setRoadStyle('winding');
+                const windingOk = state.roadStyle === 'winding' &&
+                    activeChunks.size >= expectedChunkCount &&
+                    Math.abs(car.position.x - getRoadX(car.position.z)) < 0.01 &&
+                    Number.isFinite(getRoadX(-120)) && Math.abs(getRoadX(-120)) > 0.5;
+
+                car.position.x += 2.5;
+                car.speed = 20;
                 resetCarToRoad();
-                const resetOk = !car.isAirborne && Math.abs(car.position.x - getRoadX(car.position.z)) < 0.01;
+                const resetOk = !car.isAirborne &&
+                    Math.abs(car.position.x - getRoadX(car.position.z)) < 0.01 &&
+                    Math.abs(car.position.y - (getSurfaceHeight(car.position.x, car.position.z) + GROUND_CLEARANCE)) < 0.01 &&
+                    Math.abs(car.speed - 8) < 0.01;
+
                 recordCheck(
-                    'Vehicles, Camera Modes & Road Reset',
-                    motoOk && busOk && camCycled && resetOk,
-                    `Moto 2-wheel (${motoOk}), Bus 6-wheel (${busOk}), Cam cycled (${camCycled})`
+                    'Vehicles, Camera, Road Styles & Reset',
+                    motoOk && busOk && carOk && camChanged && windingOk && resetOk,
+                    `Moto 2 wheels (${motoOk}), bus 6 wheels (${busOk}), car 4 wheels (${carOk}), camera cyclic (${camChanged}), winding road rebuild (${windingOk}), reset (${resetOk})`
+                );
+
+                // 7. Hood camera must sit clear of each vehicle body
+                const hoodResults = {};
+                ['car', 'moto', 'bus'].forEach(v => {
+                    setVehicle(v);
+                    state.cameraMode = 1;
+                    updateCamera(1);
+                    const fX = -Math.sin(car.heading);
+                    const fZ = -Math.cos(car.heading);
+                    const forwardDist = (camera.position.x - car.position.x) * fX + (camera.position.z - car.position.z) * fZ;
+                    const camHeight = camera.position.y - car.position.y;
+                    if (v === 'bus') {
+                        hoodResults[v] = forwardDist > 4.4 && camHeight > 2.2;
+                    } else if (v === 'moto') {
+                        hoodResults[v] = forwardDist > 0.8 && camHeight > 1.1;
+                    } else {
+                        hoodResults[v] = forwardDist > 0 && camHeight > 1.1;
+                    }
+                });
+                setVehicle('car');
+                recordCheck(
+                    'Hood Camera Views (Car, Moto, Bus)',
+                    hoodResults.car && hoodResults.moto && hoodResults.bus,
+                    `Clear forward view: car (${hoodResults.car}), moto (${hoodResults.moto}), bus (${hoodResults.bus})`
+                );
+
+                // 8. Autodrive and live HUD telemetry
+                if (state.autoDrive) toggleAutoDrive();
+                placeAtRoad(testZ);
+                toggleAutoDrive();
+                const autoOn = state.autoDrive === true &&
+                    document.getElementById('autodrive-label').textContent === 'autodrive on' &&
+                    document.getElementById('btn-autodrive').classList.contains('active');
+                const autoStartZ = car.position.z;
+                for (let i = 0; i < 75; i++) updateCarPhysics(0.016);
+                updateHUD();
+                const hudKmh = Math.abs(car.speed) * 2.6;
+                const hudOk = document.getElementById('speed-display').textContent === hudKmh.toFixed(1) &&
+                    document.getElementById('dist-display').textContent === state.distanceDriven.toFixed(1);
+                const autoOk = autoOn && car.speed > 3 && car.position.z < autoStartZ - 2;
+                recordCheck(
+                    'Autodrive & Live Telemetry HUD',
+                    autoOk && hudOk,
+                    `Autodrive ${Math.round(hudKmh)} km/h after ${(autoStartZ - car.position.z).toFixed(1)} m; speed and distance HUD ${hudOk ? 'synced' : 'mismatch'}`
                 );
 
             } catch (err) {
-                recordCheck('Runtime Exception Guard', false, err.message);
+                recordCheck('Runtime Exception Guard', false, err && err.message ? err.message : String(err));
             } finally {
-                // Restore user's previous session state cleanly
-                keys.forward = false;
-                keys.boost = false;
-                setVehicle(savedState.vehicle);
-                setSeason(savedState.season);
-                setTimeOfDay(savedState.timeOfDay);
-                state.roadStyle = savedState.roadStyle;
-                car.position.copy(savedState.pos);
-                car.heading = savedState.heading;
-                car.speed = savedState.speed;
-                car.vy = 0;
-                car.isAirborne = false;
-                state.distanceDriven = savedState.distance;
+                // Restore the user's exact session state
+                Object.keys(keys).forEach(k => { keys[k] = savedKeys[k]; });
+
+                if (state.roadStyle !== savedState.roadStyle) {
+                    setRoadStyle(savedState.roadStyle);
+                }
+                if (state.season !== savedState.season) {
+                    setSeason(savedState.season);
+                }
+                if (state.timeOfDay !== savedState.timeOfDay) {
+                    setTimeOfDay(savedState.timeOfDay);
+                }
+                if (state.vehicle !== savedState.vehicle) {
+                    setVehicle(savedState.vehicle);
+                }
+                if (state.autoDrive !== savedState.autoDrive) {
+                    toggleAutoDrive();
+                }
                 state.cameraMode = savedState.cameraMode;
+                state.distanceDriven = savedState.distanceDriven;
                 document.getElementById('camera-label').textContent = ['Cam: Chase', 'Cam: Hood', 'Cam: Scenic'][state.cameraMode];
-                if (state.autoDrive !== savedState.autoDrive) toggleAutoDrive();
+
+                car.position.copy(savedCar.position);
+                car.heading = savedCar.heading;
+                car.speed = savedCar.speed;
+                car.vy = savedCar.vy;
+                car.isAirborne = savedCar.isAirborne;
+                car.airTime = savedCar.airTime;
+                car.maxJumpHeight = savedCar.maxJumpHeight;
+                car.suspensionOffset = savedCar.suspensionOffset;
+                car.suspensionVel = savedCar.suspensionVel;
+                car.landingShake = savedCar.landingShake;
+                car.lateralVel = savedCar.lateralVel;
+                car.steerAngle = savedCar.steerAngle;
+                car.pitch = savedCar.pitch;
+                car.roll = savedCar.roll;
+                car.wheelSpin = savedCar.wheelSpin;
+
+                carGroup.position.copy(car.position);
+                carGroup.rotation.y = car.heading;
+                carBodyGroup.position.y = car.suspensionOffset;
+                carBodyGroup.rotation.x = car.pitch;
+                carBodyGroup.rotation.z = car.roll;
+
                 updateWorldChunks();
+                currentCamPos.copy(savedCamPos);
+                currentCamLook.copy(savedCamLook);
+                camera.position.copy(currentCamPos);
+                camera.lookAt(currentCamLook);
+                camera.fov = savedFov;
+                camera.updateProjectionMatrix();
+                updateHUD();
             }
 
             const allPassed = failed === 0;
             badgeEl.textContent = allPassed ? `${passed}/${passed + failed} PASSED` : `${failed} FAILED`;
             badgeEl.className = allPassed
-                ? 'text-[11px] font-mono-tech px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30'
-                : 'text-[11px] font-mono-tech px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30';
+                ? 'text-[11px] font-mono-tech px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 whitespace-nowrap'
+                : 'text-[11px] font-mono-tech px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30 whitespace-nowrap';
             summaryEl.textContent = allPassed
-                ? 'All core systems verified healthy.'
-                : 'One or more checks reported an issue.';
+                ? `All ${passed} core systems verified healthy.`
+                : `${failed} of ${passed + failed} checks reported an issue.`;
+
+            window.__lastSmokeResult = {
+                passed,
+                failed,
+                total: passed + failed,
+                allPassed,
+                checks
+            };
         }
     </script>
 </body>
